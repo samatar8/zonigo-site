@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZoniGo : politique de confidentialité</title>
+<meta name="description" content="Quelles données ZoniGo utilise, pourquoi, qui les voit et combien de temps elles sont gardées.">
+<!-- Aucun script, aucun cookie, aucune ressource extérieure. -->
+<style>
+  :root { color-scheme: light dark; --fond:#F3F6FE; --surface:#FFF; --bord:#B7C3E2; --texte:#131C36; --doux:#48537A; --accent:#2557D6; }
+  @media (prefers-color-scheme: dark) { :root { --fond:#0C1120; --surface:#151C33; --bord:#313C61; --texte:#E8ECFA; --doux:#A0AACB; --accent:#7FA6FF; } }
+  body { margin:0; background:var(--fond); color:var(--texte); font:1.0625rem/1.6 system-ui, -apple-system, sans-serif; }
+  main { max-width:42rem; margin:0 auto; padding:2.5rem 1.25rem 4rem; }
+  h1 { font-size:2rem; line-height:1.2; margin:.25rem 0 .5rem; text-wrap:balance; }
+  h2 { font-size:1.3rem; line-height:1.3; margin:2.75rem 0 .5rem; }
+  .marque { color:var(--accent); font-weight:700; margin:0; }
+  .doux { color:var(--doux); }
+  .essentiel { background:var(--surface); border:1px solid var(--bord); border-radius:1rem; padding:1.25rem 1.5rem; margin-top:1.75rem; }
+  .essentiel h2 { margin-top:0; }
+  ul { padding-left:1.25rem; } li { margin:.4rem 0; }
+  a { color:var(--accent); overflow-wrap:anywhere; }
+  .tableau { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { text-align:left; vertical-align:top; padding:.7rem .9rem .7rem 0; border-bottom:1px solid var(--bord); }
+  td:first-child { font-weight:600; }
+  /* Téléphone : chaque ligne devient un petit bloc, rien n'est coupé à droite. */
+  @media (max-width: 34rem) {
+    thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    table, tbody, tr, td { display:block; }
+    tr { padding:.8rem 0; border-bottom:1px solid var(--bord); }
+    td { border:0; padding:.1rem 0; }
+    td:nth-child(3) { color:var(--doux); }
+  }
+</style>
+</head>
+<body>
+<main>
+<p class="marque">ZoniGo</p>
+<h1>Politique de confidentialité</h1>
+<p class="doux">Version du 13 décembre 2026</p>
+
+<section class="essentiel">
+<h2>L’essentiel</h2>
+<ul>
+  <li>Ta position sert à te montrer ce qui se passe autour de toi. Les autres chauffeurs ne voient jamais ta position exacte.</li>
+  <li>Tes collègues voient une zone d’environ 1 km, seulement si tu es « En ligne ».</li>
+  <li>Nous ne vendons pas tes données. Il n’y a ni publicité ni outil de suivi publicitaire.</li>
+  <li>ZoniGo ne se connecte jamais à tes comptes Uber, Bolt, G7 ou autres.</li>
+  <li>Tu peux supprimer ton compte dans l’app, à tout moment.</li>
+</ul>
+</section>
+
+<h2>Qui est responsable de tes données ?</h2>
+<p>ZoniGo est édité par Samatar Bock. Pour toute question sur tes données, écris à <a href="mailto:contact@zonigo.fr">contact@zonigo.fr</a>. L’adresse postale est communiquée sur demande.</p>
+
+<h2>Quelles données, et pourquoi ?</h2>
+<div class="tableau">
+<table>
+<thead><tr><th scope="col">Donnée</th><th scope="col">À quoi elle sert</th></tr></thead>
+<tbody>
+<tr><td>Adresse e-mail</td><td>T’envoyer ton code de connexion. Les autres chauffeurs ne la voient pas.</td></tr>
+<tr><td>@identifiant, pseudo, VTC ou taxi, plateformes, icône</td><td>Créer ton profil, te montrer ce qui concerne ton métier et permettre à tes collègues de te reconnaître.</td></tr>
+<tr><td>Position</td><td>Afficher la carte, les opportunités et la météo autour de toi. Elle est utilisée seulement quand l’app est ouverte.</td></tr>
+<tr><td>Signaux « Il y a de la demande ici ? » et votes</td><td>Informer les autres chauffeurs, puis mesurer la fiabilité des signaux.</td></tr>
+<tr><td>Collègues, parrain et invitations</td><td>Faire fonctionner la communauté et l’inscription sur invitation.</td></tr>
+<tr><td>Score de confiance</td><td>Refléter la fiabilité de tes signaux. Aujourd’hui, il ne déclenche aucune décision automatique.</td></tr>
+<tr><td>Adresse IP, type d’appareil et dates de connexion</td><td>Garder ta session ouverte, protéger le service et régler les pannes.</td></tr>
+</tbody>
+</table>
+</div>
+<p>L’e-mail, l’@identifiant, le pseudo et le métier sont nécessaires pour créer un compte. Si tu refuses la position, l’app ne peut pas te montrer ce qui se passe autour de toi.</p>
+<p>Tes réglages (couleurs, alertes, app de navigation) restent sur ton téléphone.</p>
+
+<h2>Ta position, en détail</h2>
+<ul>
+  <li><strong>Sur ton téléphone :</strong> ta position exacte sert à te placer sur la carte et à calculer les distances. L’adresse affichée est trouvée grâce au service de localisation d’Apple.</li>
+  <li><strong>Pour tes collègues :</strong> l’app envoie ta position à notre serveur, qui l’arrondit à une zone d’environ 1 km avant de l’enregistrer. Seule la dernière est gardée, pas ton trajet.</li>
+  <li><strong>Pour tes signaux :</strong> le serveur l’arrondit à une zone d’environ 500 m avant de l’enregistrer.</li>
+  <li><strong>Quand tu confirmes un signal :</strong> elle sert à vérifier que tu es à côté. Nous gardons la distance, pas la position.</li>
+  <li><strong>Pour la météo et le Copilote IA :</strong> l’app envoie une position arrondie à environ 1 km.</li>
+</ul>
+<p>Pour ne plus être vu par tes collègues, coupe « En ligne » dans « Profil et paramètres » : ta position est effacée du serveur. Tu peux aussi retirer l’accès à la position dans les réglages de ton iPhone.</p>
+
+<h2>Qui voit quoi ?</h2>
+<ul>
+  <li><strong>Tous les chauffeurs inscrits :</strong> tes signaux, sans ton nom. S’ils cherchent ton @identifiant, ils voient aussi ton pseudo et ton métier.</li>
+  <li><strong>Tes collègues :</strong> ton pseudo, ton icône, ta zone approximative et tes signaux. Un collègue est quelqu’un que tu as accepté, ton parrain ou un chauffeur que tu as invité.</li>
+  <li><strong>L’administration de ZoniGo :</strong> les données de ton compte, pour gérer le service et traiter les abus.</li>
+</ul>
+
+<h2>Les services que nous utilisons</h2>
+<div class="tableau">
+<table>
+<thead><tr><th scope="col">Service</th><th scope="col">Ce qu’il reçoit</th><th scope="col">Où</th></tr></thead>
+<tbody>
+<tr><td>Supabase</td><td>Ton compte et les données de l’app, qu’il héberge pour nous.</td><td>Base de données en Irlande</td></tr>
+<tr><td>Resend</td><td>Ton adresse e-mail et le message contenant ton code.</td><td>États-Unis</td></tr>
+<tr><td>Anthropic (Copilote IA)</td><td>La météo, les destinations proches et leur temps de trajet. Ni ton nom, ni ton e-mail, ni ta position. Effacé sous 30 jours en général ; jusqu’à 2 ans si un contenu est signalé comme contraire à ses règles. Non utilisé par défaut pour entraîner ses modèles.</td><td>Société américaine</td></tr>
+<tr><td>Open-Meteo</td><td>Ta position arrondie à environ 1 km et ton adresse IP. Journaux effacés après 90 jours.</td><td>Société suisse</td></tr>
+<tr><td>Apple</td><td>Ta position, pour afficher la carte et trouver l’adresse.</td><td>Selon les règles d’Apple</td></tr>
+</tbody>
+</table>
+</div>
+<p>Quand tu touches « Y aller », Waze, Google Maps ou Apple Plans reçoit la destination. Leurs propres règles s’appliquent ensuite.</p>
+<p>Ce site web est hébergé par GitHub (société américaine), qui reçoit l’adresse IP des visiteurs.</p>
+<p>Pour Supabase, Resend et Anthropic, les transferts hors de l’Union européenne sont encadrés par les clauses contractuelles types de la Commission européenne. Tu peux nous demander comment les consulter.</p>
+
+<h2>Combien de temps ?</h2>
+<ul>
+  <li><strong>Profil, collègues et invitations :</strong> jusqu’à la suppression de ton compte.</li>
+  <li><strong>Dernière position :</strong> tes collègues ne la voient plus après 6 heures sans nouvelles. Elle est effacée après 24 heures, ou dès que tu passes hors ligne.</li>
+  <li><strong>Signaux et votes :</strong> un signal est affiché 45 minutes au maximum, puis gardé 6 mois.</li>
+  <li><strong>Inscription non terminée :</strong> ton e-mail est effacé après 30 jours.</li>
+  <li><strong>Informations de connexion :</strong> le temps de ta session. Les journaux techniques de notre hébergeur sont gardés environ 1 jour.</li>
+</ul>
+
+<h2>Supprimer ton compte</h2>
+<p>Dans l’app : « Mon profil », tout en bas, puis « Supprimer mon compte ». Ton profil, ta position, tes signaux, tes votes, tes collègues et tes codes d’invitation sont effacés immédiatement de notre base. Nos prestataires peuvent garder leurs propres journaux un peu plus longtemps.</p>
+<p>Si ton compte est suspendu ou si tu n’as plus accès à l’app, écris-nous. Nous pouvons garder ce qui est strictement nécessaire pour empêcher un abus.</p>
+
+<h2>Sur quelle base légale ?</h2>
+<ul>
+  <li><strong>Le service que tu demandes</strong> (contrat) : compte, profil, collègues, signaux et Copilote.</li>
+  <li><strong>Ton accord</strong> (consentement) : l’accès à la position de ton iPhone. Tu peux le retirer à tout moment dans ses réglages.</li>
+  <li><strong>Notre intérêt légitime :</strong> sécurité, lutte contre les abus et fiabilité des signaux.</li>
+</ul>
+
+<h2>Tes droits</h2>
+<p>Tu peux demander à voir tes données, les corriger, les effacer, les récupérer, en limiter l’usage ou t’opposer à certains usages. Écris à <a href="mailto:contact@zonigo.fr">contact@zonigo.fr</a> : nous répondons sous un mois.</p>
+<p>Si la réponse ne te convient pas, tu peux déposer une réclamation auprès de la CNIL : <a href="https://www.cnil.fr/fr/plaintes">cnil.fr/fr/plaintes</a>.</p>
+
+<h2>Si cette page change</h2>
+<p>La date en haut de la page est mise à jour. Si le changement est important, nous te prévenons dans l’app ou par e-mail.</p>
+</main>
+</body>
+</html>
