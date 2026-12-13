@@ -37,7 +37,7 @@
 <main>
 <p class="marque">ZoniGo</p>
 <h1>Politique de confidentialité</h1>
-<p class="doux">Version du 13 décembre 2026</p>
+<p class="doux">Version du 14 décembre 2026</p>
 
 <section class="essentiel">
 <h2>L’essentiel</h2>
@@ -60,7 +60,8 @@
 <tbody>
 <tr><td>Adresse e-mail</td><td>T’envoyer ton code de connexion. Les autres chauffeurs ne la voient pas.</td></tr>
 <tr><td>@identifiant, pseudo, VTC ou taxi, plateformes, icône</td><td>Créer ton profil, te montrer ce qui concerne ton métier et permettre à tes collègues de te reconnaître.</td></tr>
-<tr><td>Position</td><td>Afficher la carte, les opportunités et la météo autour de toi. Elle est utilisée seulement quand l’app est ouverte.</td></tr>
+<tr><td>Position</td><td>Afficher la carte, les opportunités et la météo autour de toi. Elle est utilisée quand l’app est ouverte. Si tu actives les notifications app fermée, elle sert aussi en arrière-plan à te prévenir près de toi.</td></tr>
+<tr><td>Adresse de notification de ton téléphone</td><td>T’envoyer une notification quand un collègue signale de la demande. Seulement si tu l’actives.</td></tr>
 <tr><td>Signaux « Il y a de la demande ici ? » et votes</td><td>Informer les autres chauffeurs, puis mesurer la fiabilité des signaux.</td></tr>
 <tr><td>Collègues, parrain et invitations</td><td>Faire fonctionner la communauté et l’inscription sur invitation.</td></tr>
 <tr><td>Score de confiance</td><td>Refléter la fiabilité de tes signaux. Aujourd’hui, il ne déclenche aucune décision automatique.</td></tr>
@@ -75,6 +76,7 @@
 <ul>
   <li><strong>Sur ton téléphone :</strong> ta position exacte sert à te placer sur la carte et à calculer les distances. L’adresse affichée est trouvée grâce au service de localisation d’Apple.</li>
   <li><strong>Pour tes collègues :</strong> l’app envoie ta position à notre serveur, qui l’arrondit à une zone d’environ 1 km avant de l’enregistrer. Seule la dernière est gardée, pas ton trajet.</li>
+  <li><strong>App fermée :</strong> seulement si tu actives les notifications « Même quand l’app est fermée », si tu choisis « Toujours » pour la position et si tu es « En ligne ». L’app envoie alors ta position en arrière-plan quand tu te déplaces, arrondie de la même façon. Ce suivi s’arrête 6 heures après ta dernière ouverture de l’app, ou dès que tu coupes l’option.</li>
   <li><strong>Pour tes signaux :</strong> le serveur l’arrondit à une zone d’environ 500 m avant de l’enregistrer.</li>
   <li><strong>Quand tu confirmes un signal :</strong> elle sert à vérifier que tu es à côté. Nous gardons la distance, pas la position.</li>
   <li><strong>Pour la météo et ZoniGo IA :</strong> l’app envoie une position arrondie à environ 1 km.</li>
@@ -96,19 +98,21 @@
 <tr><td>Supabase</td><td>Ton compte et les données de l’app, qu’il héberge pour nous.</td><td>Base de données en Irlande</td></tr>
 <tr><td>Resend</td><td>Ton adresse e-mail et le message contenant ton code.</td><td>États-Unis</td></tr>
 <tr><td>Anthropic (ZoniGo IA)</td><td>La météo, les destinations proches et leur temps de trajet. Ni ton nom, ni ton e-mail, ni ta position. Effacé sous 30 jours en général ; jusqu’à 2 ans si un contenu est signalé comme contraire à ses règles. Non utilisé par défaut pour entraîner ses modèles.</td><td>Société américaine</td></tr>
+<tr><td>Expo (notifications)</td><td>Si tu actives les notifications app fermée : l’adresse de notification de ton téléphone, le pseudo du collègue et une distance arrondie. Jamais ta position. Le texte n’est pas conservé après l’envoi.</td><td>États-Unis</td></tr>
 <tr><td>Open-Meteo</td><td>Ta position arrondie à environ 1 km et ton adresse IP. Journaux effacés après 90 jours.</td><td>Société suisse</td></tr>
-<tr><td>Apple</td><td>Ta position, pour afficher la carte et trouver l’adresse.</td><td>Selon les règles d’Apple</td></tr>
+<tr><td>Apple</td><td>Ta position, pour afficher la carte et trouver l’adresse. Les notifications passent aussi par Apple.</td><td>Selon les règles d’Apple</td></tr>
 </tbody>
 </table>
 </div>
 <p>Quand tu touches « Y aller », Waze, Google Maps ou Apple Plans reçoit la destination. Leurs propres règles s’appliquent ensuite.</p>
 <p>Ce site web est hébergé par GitHub (société américaine), qui reçoit l’adresse IP des visiteurs.</p>
-<p>Pour Supabase, Resend et Anthropic, les transferts hors de l’Union européenne sont encadrés par les clauses contractuelles types de la Commission européenne. Tu peux nous demander comment les consulter.</p>
+<p>Pour Supabase, Resend et Anthropic, les transferts hors de l’Union européenne sont encadrés par les clauses contractuelles types de la Commission européenne. Tu peux nous demander comment les consulter. Pour Expo, ils reposent sur le cadre de protection des données entre l’Union européenne et les États-Unis, auquel Expo déclare adhérer.</p>
 
 <h2>Combien de temps ?</h2>
 <ul>
   <li><strong>Profil, collègues et invitations :</strong> jusqu’à la suppression de ton compte.</li>
   <li><strong>Dernière position :</strong> tes collègues ne la voient plus après 6 heures sans nouvelles. Elle est effacée après 24 heures, ou dès que tu passes hors ligne.</li>
+  <li><strong>Adresse de notification :</strong> effacée dès que tu coupes l’option ou que tu te déconnectes, sinon après 30 jours sans ouvrir l’app.</li>
   <li><strong>Signaux et votes :</strong> un signal est affiché 45 minutes au maximum, puis gardé 6 mois.</li>
   <li><strong>Inscription non terminée :</strong> ton e-mail est effacé après 30 jours.</li>
   <li><strong>Informations de connexion :</strong> le temps de ta session. Les journaux techniques de notre hébergeur sont gardés environ 1 jour.</li>
@@ -121,7 +125,7 @@
 <h2>Sur quelle base légale ?</h2>
 <ul>
   <li><strong>Le service que tu demandes</strong> (contrat) : compte, profil, collègues, signaux et ZoniGo IA.</li>
-  <li><strong>Ton accord</strong> (consentement) : l’accès à la position de ton iPhone. Tu peux le retirer à tout moment dans ses réglages.</li>
+  <li><strong>Ton accord</strong> (consentement) : l’accès à la position de ton iPhone et les notifications. Tu peux le retirer à tout moment dans ses réglages.</li>
   <li><strong>Notre intérêt légitime :</strong> sécurité, lutte contre les abus et fiabilité des signaux.</li>
 </ul>
 
