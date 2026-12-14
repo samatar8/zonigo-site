@@ -7,20 +7,32 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <!-- Rien ne vient d'ailleurs : seuls nos fichiers et notre base sont autorisés. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src https://fmbbmvmkrtfrdrekoggk.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data:; connect-src https://fmbbmvmkrtfrdrekoggk.supabase.co; base-uri 'none'; form-action 'none'">
+<!-- Thème Basecoat 1.4.6 (style shadcn, licence MIT), copié dans /theme. -->
+<link rel="stylesheet" href="/theme/basecoat.css">
 <link rel="stylesheet" href="/gestion.css">
+<script src="/theme/mode.js"></script>
+<script src="/theme/basecoat.min.js" defer></script>
+<script src="/theme/sidebar.min.js" defer></script>
+<script src="/gestion.js" defer></script>
 </head>
 <body>
-<header id="entete" hidden>
-  <div class="barre">
-    <h1>ZoniGo <span>Gestion</span></h1>
-    <button type="button" class="discret" id="sortir">Se déconnecter</button>
-  </div>
-  <nav id="onglets" aria-label="Rubriques"></nav>
-</header>
-<main id="page" tabindex="-1"><p class="doux">Chargement…</p></main>
-<div id="message" role="status" aria-live="polite"></div>
-<noscript><p class="doux">Cette page a besoin de JavaScript.</p></noscript>
-<script src="/gestion.js"></script>
+<aside class="sidebar" id="menu" data-side="left" data-initial-mobile-open="false" hidden>
+  <nav aria-label="Rubriques">
+    <header><p class="marque">ZoniGo</p></header>
+    <section id="onglets"></section>
+    <footer><ul><li><button type="button" id="sortir" class="btn" data-variant="ghost">Se déconnecter</button></li></ul></footer>
+  </nav>
+</aside>
+<div class="cadre">
+  <header id="entete" hidden>
+    <button type="button" class="btn" data-variant="ghost" data-size="icon" id="ouvrir-menu" aria-controls="menu" aria-label="Menu"></button>
+    <h1 id="titre"></h1>
+    <div id="outils"></div>
+  </header>
+  <main id="page" tabindex="-1"><p class="doux">Chargement…</p></main>
+</div>
+<div id="message" role="status" aria-live="polite" popover="manual"></div>
+<noscript><p>Cette page a besoin de JavaScript.</p></noscript>
 </body>
 </html>

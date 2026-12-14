@@ -28,8 +28,10 @@ function el(nom, proprietes = {}, ...enfants) {
   e.append(...enfants.flat().filter((x) => x !== null && x !== undefined && x !== false));
   return e;
 }
-const bouton = (texte, action, classe = '') => {
-  const b = el('button', { type: 'button', class: classe }, texte);
+/** Bouton du thème. Genres : '' (contour), principal, discret, danger. */
+const GENRES_BOUTON = { '': 'outline', principal: 'primary', discret: 'ghost', danger: 'destructive' };
+const bouton = (texte, action, genre = '') => {
+  const b = el('button', { type: 'button', class: 'btn', 'data-variant': GENRES_BOUTON[genre], 'data-size': 'sm' }, texte);
   b.addEventListener('click', async () => {
     b.disabled = true;
     try {
@@ -42,12 +44,85 @@ const bouton = (texte, action, classe = '') => {
   });
   return b;
 };
+const envoyer = (texte) => el('button', { class: 'btn', 'data-variant': 'primary' }, texte);
+const etiquette = (texte, ton) => el('span', { class: 'badge', 'data-variant': ton === 'erreur' ? 'destructive' : ton === 'principal' ? 'primary' : ton ? 'outline' : 'secondary', 'data-ton': ton }, texte);
+const champTexte = (proprietes) => el('input', { class: 'input', ...proprietes });
+const champ = (nom, controle) => el('label', { class: 'field' }, el('span', { class: 'fort' }, nom), controle);
+const choixDans = (options, valeur, proprietes = {}) => {
+  const c = el('select', { class: 'select', ...proprietes }, options.map(([id, nom]) => el('option', { value: id }, nom)));
+  c.value = valeur;
+  return c;
+};
+const chercher = (texte) => champTexte({ type: 'search', placeholder: texte, 'aria-label': texte });
+
+/** Icônes au trait (24 × 24), dessinées pour cette page. */
+const TRACES = {
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  aujourdhui: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+  evenements: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  lieux: 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  chauffeurs: 'M5 16v-4l2-5h10l2 5v4M3 16h18M7 16v3M17 16v3M6 12h12',
+  avis: 'M4 5h16v11H10l-4 4v-4H4z',
+  fonctionnalites: 'M9 18h6M10 21h4M8.5 15C7 13.8 6 12 6 10a6 6 0 1 1 12 0c0 2-1 3.8-2.5 5z',
+  sources: 'M4 20V10M10 20V4M16 20v-7M21 20H3',
+  reglages: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  journal: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+};
+function icone(nom) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const trait = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'icone');
+  svg.setAttribute('aria-hidden', 'true');
+  trait.setAttribute('d', TRACES[nom]);
+  svg.append(trait);
+  return svg;
+}
+
+/** Fenêtre du thème. `remplir(fermer)` donne le contenu ; elle disparaît de la page une fois fermée. */
+function fenetre(titre, aide, remplir) {
+  const d = el('dialog', { class: 'dialog', 'aria-label': titre });
+  d.append(el('div', {}, el('header', {}, el('h2', {}, titre), aide ? el('p', {}, aide) : null), remplir(() => d.close())));
+  d.addEventListener('close', () => setTimeout(() => d.remove(), 250));
+  document.body.append(d);
+  d.showModal();
+}
+/** Question avant une action qui se voit chez les chauffeurs. Répond vrai ou faux. */
+function demander(question, aide, action) {
+  return new Promise((repondre) => {
+    const d = el('dialog', { class: 'alert-dialog', role: 'alertdialog', 'aria-label': question });
+    const oui = el('button', { type: 'button', class: 'btn', 'data-variant': 'destructive', onclick: () => d.close('oui') }, action);
+    const non = el('button', { type: 'button', class: 'btn', 'data-variant': 'outline', autofocus: true, onclick: () => d.close() }, 'Annuler');
+    d.append(el('div', {}, el('header', {}, el('h2', {}, question), el('p', {}, aide)), el('footer', {}, non, oui)));
+    d.addEventListener('close', () => { repondre(d.returnValue === 'oui'); setTimeout(() => d.remove(), 250); });
+    document.body.append(d);
+    d.showModal();
+  });
+}
+
+/**
+ * Tableau du thème. Chaque ligne = une liste de cases (texte, élément ou liste d'éléments) ;
+ * la dernière contient les boutons. Sur téléphone, chaque ligne devient un bloc (gestion.css).
+ */
+function tableau(entetes, lignes, vide, classePremiere) {
+  if (!lignes.length) return el('p', { class: 'vide' }, vide);
+  const cases = (l) => l.map((c, i) => el('td', { class: i === 0 ? classePremiere : null }, [c].flat()));
+  return el('div', { class: 'cadre-table' }, el('table', { class: 'table' },
+    el('thead', {}, el('tr', {}, entetes.map((t) => el('th', { scope: 'col' }, t)))),
+    el('tbody', {}, lignes.map((l) => el('tr', {}, cases(l))))));
+}
+const actions = (...boutons) => el('div', { class: 'actions' }, boutons);
+const nomme = (titre, ...details) => [el('p', { class: 'fort' }, titre), ...details.flat().filter(Boolean).map((d) => (typeof d === 'string' ? el('p', { class: 'petit doux' }, d) : d))];
+const section = (titre, aide) => el('div', { class: 'section' }, el('h2', {}, titre), aide ? el('p', { class: 'doux petit' }, aide) : null);
 
 let minuteurMessage;
 function dire(texte) {
   clearTimeout(minuteurMessage);
+  // Refermé puis rouvert : le message passe au-dessus d'une fenêtre déjà ouverte.
+  if ($('message').matches(':popover-open')) $('message').hidePopover();
+  $('message').showPopover();
   $('message').replaceChildren(el('p', {}, texte));
-  minuteurMessage = setTimeout(() => $('message').replaceChildren(), 6000);
+  minuteurMessage = setTimeout(() => $('message').hidePopover(), 6000);
 }
 
 const PARIS = { timeZone: 'Europe/Paris' };
@@ -122,13 +197,13 @@ const lire = (table, parametres) => appeler(`${table}?${new URLSearchParams(para
 const faire = (fonction, corps = {}) => appeler(`rpc/${fonction}`, { method: 'POST', body: JSON.stringify(corps) });
 
 function ecranConnexion() {
-  $('entete').hidden = true;
-  const email = el('input', { type: 'email', autocomplete: 'email', required: true });
-  const etape1 = el('form', { class: 'connexion' },
-    el('h2', {}, 'Gestion de ZoniGo'),
+  $('entete').hidden = $('menu').hidden = true;
+  const email = champTexte({ type: 'email', autocomplete: 'email', required: true });
+  const etape1 = el('form', { class: 'connexion formulaire' },
+    el('h2', { class: 'fort' }, 'Gestion de ZoniGo'),
     el('p', { class: 'doux' }, 'Réservé à l’administrateur. Un code à 6 chiffres arrive sur ton adresse.'),
-    el('label', {}, 'Ton adresse e-mail', email),
-    el('button', { class: 'principal' }, 'Recevoir le code'));
+    champ('Ton adresse e-mail', email),
+    envoyer('Recevoir le code'));
   etape1.addEventListener('submit', async (e) => {
     e.preventDefault();
     const b = etape1.querySelector('button');
@@ -145,12 +220,12 @@ function ecranConnexion() {
 }
 
 function ecranCode(email) {
-  const code = el('input', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: 6, required: true });
-  const etape2 = el('form', { class: 'connexion' },
-    el('h2', {}, 'Entre le code'),
+  const code = champTexte({ inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: 6, required: true });
+  const etape2 = el('form', { class: 'connexion formulaire' },
+    el('h2', { class: 'fort' }, 'Entre le code'),
     el('p', { class: 'doux' }, `Envoyé à ${email}. Regarde aussi dans les spams.`),
-    el('label', {}, 'Code à 6 chiffres', code),
-    el('button', { class: 'principal' }, 'Me connecter'),
+    champ('Code à 6 chiffres', code),
+    envoyer('Me connecter'),
     bouton('Changer d’adresse', ecranConnexion, 'discret'));
   etape2.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -168,41 +243,54 @@ function ecranCode(email) {
 // --- Rubriques -----------------------------------------------------------------------
 
 const RUBRIQUES = [
-  ['aujourdhui', 'Aujourd’hui', pageAujourdhui],
-  ['evenements', 'Événements', pageEvenements],
-  ['lieux', 'Lieux', pageLieux],
-  ['chauffeurs', 'Chauffeurs', pageChauffeurs],
-  ['avis', 'Feedbacks et signaux', pageAvis],
-  ['sources', 'Sources et coûts', pageSources],
-  ['reglages', 'Réglages', pageReglages],
-  ['journal', 'Journal', pageJournal],
+  ['aujourdhui', 'Aujourd’hui', pageAujourdhui, 'Sur la carte'],
+  ['evenements', 'Événements', pageEvenements, 'Sur la carte'],
+  ['lieux', 'Lieux', pageLieux, 'Sur la carte'],
+  ['chauffeurs', 'Chauffeurs', pageChauffeurs, 'Communauté'],
+  ['avis', 'Feedbacks et signaux', pageAvis, 'Communauté'],
+  ['fonctionnalites', 'Fonctionnalités à venir', pageFonctionnalites, 'L’app'],
+  ['sources', 'Sources et coûts', pageSources, 'L’app'],
+  ['reglages', 'Réglages', pageReglages, 'L’app'],
+  ['journal', 'Journal', pageJournal, 'L’app'],
 ];
+
+/** Menu de gauche ; `aVoir` = nombre à regarder par rubrique (pastille). */
+function dessinerMenu(aVoir) {
+  const groupes = [...new Set(RUBRIQUES.map((r) => r[3]))];
+  $('onglets').replaceChildren(...groupes.map((g) => el('div', { role: 'group', 'aria-label': g }, el('h3', {}, g),
+    el('ul', {}, RUBRIQUES.filter((r) => r[3] === g).map(([id, nom]) => el('li', {},
+      el('button', { type: 'button', 'data-id': id, onclick: () => ouvrir(id) }, icone(id), el('span', {}, nom), aVoir[id] ? etiquette(String(aVoir[id]), 'principal') : null)))))));
+}
 
 let demande = 0;
 async function ouvrir(id) {
   const rubrique = RUBRIQUES.find(([r]) => r === id) ?? RUBRIQUES[0];
   if (location.hash !== `#${rubrique[0]}`) history.replaceState(null, '', `#${rubrique[0]}`);
-  for (const b of $('onglets').children) {
-    if (b.dataset.id === rubrique[0]) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+  for (const b of $('onglets').querySelectorAll('button')) {
+    if (b.dataset.id === rubrique[0]) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   }
+  // Même rubrique (après une action) : on garde la place dans la page.
+  const hauteur = $('titre').textContent === rubrique[1] ? scrollY : 0;
+  $('titre').textContent = rubrique[1];
   const numero = ++demande;
-  $('page').replaceChildren(el('p', { class: 'doux' }, 'Chargement…'));
+  if (!hauteur) { $('outils').replaceChildren(); $('page').replaceChildren(el('p', { class: 'doux' }, 'Chargement…')); }
   try {
     const contenu = await rubrique[2]();
     if (numero !== demande) return; // une autre rubrique a été ouverte entre-temps
-    $('page').replaceChildren(el('h2', {}, rubrique[1]), ...contenu);
-    scrollTo(0, 0);
+    $('page').replaceChildren(...contenu.filter(Boolean));
+    scrollTo(0, hauteur);
   } catch (e) {
     if (numero !== demande || !session) return;
-    $('page').replaceChildren(el('p', { class: 'erreur' }, e.message), bouton('Réessayer', () => ouvrir(rubrique[0])));
+    $('page').replaceChildren(el('p', { class: 'erreur' }, e.message), actions(bouton('Réessayer', () => ouvrir(rubrique[0]))));
   }
 }
 
 async function demarrer() {
   if (!session) return ecranConnexion();
+  let r;
   try {
-    await faire('bo_resume');
+    r = await faire('bo_resume');
   } catch (e) {
     if (/administrateur/.test(e.message)) {
       garder(null);
@@ -213,18 +301,26 @@ async function demarrer() {
     $('page').replaceChildren(el('p', { class: 'erreur' }, e.message), bouton('Réessayer', demarrer));
     return undefined;
   }
-  $('entete').hidden = false;
-  $('onglets').replaceChildren(...RUBRIQUES.map(([id, nom]) => el('button', { type: 'button', 'data-id': id, onclick: () => ouvrir(id) }, nom)));
+  $('entete').hidden = $('menu').hidden = false;
+  dessinerMenu({ evenements: r.a_verifier, avis: r.avis_a_traiter, sources: r.sources_en_panne });
   return ouvrir(location.hash.slice(1));
 }
 
-const tuile = (valeur, legende, vers) => el('button', { type: 'button', class: 'tuile', onclick: () => ouvrir(vers) }, el('b', {}, String(valeur)), el('span', {}, legende));
-const liste = (elements, vide) => (elements.length ? el('ul', { class: 'liste' }, elements) : el('p', { class: 'doux' }, vide));
+const chiffre = (valeur, legende, vers) => el('button', { type: 'button', onclick: () => ouvrir(vers) }, el('b', {}, String(valeur)), el('span', { class: 'petit doux' }, legende));
 
-/** Boutons « filtre » : une seule valeur choisie, la liste se redessine. */
+/** Choix d'une seule liste parmi plusieurs (onglets du thème). */
 function filtres(choix, actif, changer) {
-  return el('div', { class: 'filtres', role: 'group', 'aria-label': 'Filtrer' },
-    choix.map(([id, nom]) => el('button', { type: 'button', 'aria-pressed': String(id === actif), onclick: () => changer(id) }, nom)));
+  const barre = el('div', { role: 'tablist', 'aria-label': 'Choisir la liste' },
+    choix.map(([id, nom]) => el('button', { type: 'button', role: 'tab', 'aria-selected': String(id === actif), tabindex: id === actif ? 0 : -1, onclick: () => { changer(id); $('page').querySelector('[role=tab][aria-selected=true]')?.focus(); } }, nom)));
+  barre.addEventListener('keydown', (e) => {
+    const pas = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (pas) changerDe(pas);
+  });
+  const changerDe = (pas) => {
+    const rang = choix.findIndex(([id]) => id === actif);
+    barre.children[(rang + pas + choix.length) % choix.length].click();
+  };
+  return el('div', { class: 'tabs defile' }, barre);
 }
 
 // --- Aujourd'hui -----------------------------------------------------------------------
@@ -250,29 +346,41 @@ async function pageAujourdhui() {
     r.veille_active ? null : ['La mise à jour automatique est arrêtée', 'reglages'],
   ].filter(Boolean);
 
+  const parJour = new Map();
+  for (const e of lignes) {
+    const j = new Intl.DateTimeFormat('fr-CA', PARIS).format(new Date(e.sortie_estimee));
+    parJour.set(j, [...(parJour.get(j) ?? []), e]);
+  }
+  const demain = new Intl.DateTimeFormat('fr-CA', PARIS).format(new Date(Date.now() + 86_400_000));
+  const nomJour = (j) => (j === aujourdhui() ? 'Sorties d’aujourd’hui' : j === demain ? 'Sorties de demain' : `Sorties du ${jour(j)}`);
+  const cacher = async (e) => {
+    if (e.dossier) {
+      if (!(await demander(`Cacher « ${e.titre} » ?`, 'Il disparaît de l’app à toutes ses dates. Tu pourras le republier dans Événements.', 'Cacher'))) return;
+      await faire('bo_evenement', { p_id: e.dossier, p_action: 'masquer' });
+    } else await faire('bo_masquer_ligne', { p_id: e.id, p_masque: !e.masque });
+    await ouvrir('aujourdhui');
+  };
+
   return [
     aFaire.length
-      ? el('div', {}, el('p', { class: 'alerte' }, 'À regarder'), el('div', { class: 'actions' }, aFaire.map(([t, vers]) => bouton(t, () => ouvrir(vers)))))
+      ? el('div', { class: 'actions' }, el('span', { class: 'alerte' }, 'À regarder'), aFaire.map(([t, vers]) => bouton(t, () => ouvrir(vers))))
       : el('p', { class: 'ok' }, 'Tout va bien, rien à faire.'),
-    el('div', { class: 'tuiles' },
-      tuile(r.chauffeurs, `chauffeurs actifs, dont ${r.vus_24h} vus depuis 24 h`, 'chauffeurs'),
-      tuile(r.signaux_24h, 'signaux de demande en 24 h', 'avis'),
-      tuile(r.publies, 'événements à venir, en ligne', 'evenements'),
-      tuile(r.sans_horaire, 'événements sans horaire, en recherche', 'evenements'),
-      tuile(dollars(depense), 'd’IA ce mois-ci', 'sources')),
-    el('h3', {}, 'Sorties des prochaines 48 heures'),
-    liste(lignes.map((e) => el('li', { class: 'carte ligne' },
-      el('div', {},
-        el('h4', {}, e.titre),
-        el('p', { class: 'petit doux' }, `${quand(e.sortie_estimee)}${e.horaire_estime || e.moment === 'sortie' ? ' (estimé)' : ''} · ${e.lieu} · ${CATEGORIES[e.categorie] ?? e.categorie} · ${SOURCES_LIGNE[e.source] ?? e.source}`),
-        e.masque ? el('p', { class: 'petit alerte' }, 'Caché dans l’app') : null),
-      bouton(e.masque ? 'Remontrer' : 'Cacher', async () => {
-        if (e.dossier) {
-          if (!confirm(`Cacher « ${e.titre} » à toutes ses dates ?`)) return;
-          await faire('bo_evenement', { p_id: e.dossier, p_action: 'masquer' });
-        } else await faire('bo_masquer_ligne', { p_id: e.id, p_masque: !e.masque });
-        await ouvrir('aujourdhui');
-      }))), 'Aucune sortie connue.'),
+    el('div', { class: 'chiffres' },
+      chiffre(r.chauffeurs, `${r.chauffeurs > 1 ? 'chauffeurs actifs' : 'chauffeur actif'}, ${r.vus_24h} depuis 24 h`, 'chauffeurs'),
+      chiffre(r.signaux_24h, 'signaux en 24 h', 'avis'),
+      chiffre(r.publies, 'événements en ligne', 'evenements'),
+      chiffre(r.sans_horaire, 'sans horaire, en recherche', 'evenements'),
+      chiffre(dollars(depense), 'd’IA ce mois-ci', 'sources')),
+    ...(parJour.size ? [...parJour].flatMap(([j, ev]) => [
+      section(nomJour(j)),
+      tableau(['Sortie', 'Événement', 'Type', 'Trouvé par', ''], ev.map((e) => [
+        [heure(e.sortie_estimee), e.horaire_estime || e.moment === 'sortie' ? el('span', { class: 'petit doux' }, ' estimé') : null],
+        nomme(e.titre, e.lieu),
+        e.masque ? etiquette('Caché', 'alerte') : etiquette(CATEGORIES[e.categorie] ?? e.categorie),
+        el('span', { class: 'petit doux secondaire' }, SOURCES_LIGNE[e.source] ?? e.source),
+        actions(bouton(e.masque ? 'Remontrer' : 'Cacher', () => cacher(e))),
+      ]), '', 'heure'),
+    ]) : [el('p', { class: 'vide' }, 'Aucune sortie connue dans les 48 heures.')]),
   ];
 }
 
@@ -299,19 +407,20 @@ async function pageEvenements() {
   const noms = Object.fromEntries(salles.map((s) => [s.id, s.nom]));
   const dans = (id) => dossiers.filter((d) => (id === 'caches' ? ['masque', 'annule'].includes(d.etat) : d.etat === id));
   etatChoisi ??= dans('a_verifier').length ? 'a_verifier' : 'publie';
-  const recherche = el('input', { type: 'search', placeholder: 'Chercher un titre ou un lieu', 'aria-label': 'Chercher un titre ou un lieu' });
-  const zone = el('div');
+  const recherche = chercher('Chercher un titre ou un lieu');
+  const onglets = el('div', { class: 'defile' });
+  const zone = el('div', { class: 'formulaire' });
   const dessiner = () => {
     const q = simple(recherche.value);
     const choisis = dans(etatChoisi).filter((d) => simple(`${d.titre} ${noms[d.salle] ?? d.lieu}`).includes(q));
+    onglets.replaceChildren(filtres(ETATS.map(([id, nom]) => [id, `${nom} (${dans(id).length})`]), etatChoisi, (id) => { etatChoisi = id; dessiner(); }));
     zone.replaceChildren(
-      filtres(ETATS.map(([id, nom]) => [id, `${nom} · ${dans(id).length}`]), etatChoisi, (id) => { etatChoisi = id; dessiner(); }),
       el('p', { class: 'doux' }, AIDE_ETATS[etatChoisi]),
-      liste(choisis.map((d) => carteEvenement(d, noms[d.salle] ?? d.lieu)), q ? 'Aucun résultat.' : 'Rien ici.'));
+      tableau(['Événement', 'Dates et horaires', 'Public', ''], choisis.map((d) => ligneEvenement(d, noms[d.salle] ?? d.lieu)), q ? 'Aucun événement ne correspond.' : 'Rien ici pour l’instant.'));
   };
   recherche.addEventListener('input', dessiner);
   dessiner();
-  return [el('div', { class: 'filtres' }, recherche), zone];
+  return [el('div', { class: 'barre' }, onglets, recherche), zone];
 }
 const simple = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
@@ -322,57 +431,50 @@ function resumeSeances(d) {
   return d.seances.slice(0, 8).map((s) => `${jour(s.debut.slice(0, 10))} ${s.debut.slice(11)}${s.fin ? ` à ${s.fin.slice(11)}` : ''}`).join(' · ') + (d.seances.length > 8 ? ' …' : '');
 }
 
-function carteEvenement(d, lieu) {
+function ligneEvenement(d, lieu) {
   const fini = async (texte) => { dire(texte); await ouvrir('evenements'); };
-  const carte = el('li', { class: 'carte' });
-  const normal = () => carte.replaceChildren(
-    el('h4', {}, d.titre),
-    el('p', { class: 'petit doux' }, `${lieu} · ${CATEGORIES[d.categorie]} · ${d.du === d.au ? jour(d.du) : `${jour(d.du)} au ${jour(d.au)}`}`),
-    el('p', {}, resumeSeances(d), d.horaires === 'estime' ? el('span', { class: 'doux' }, ' (estimé)') : null),
-    el('p', { class: 'petit doux' }, [PUBLICS[d.public] ?? 'Public pas encore connu', d.visiteurs ? nombre(d.visiteurs, 'visiteur') : null, d.contexte].filter(Boolean).join(' · ')),
-    ...(d.raison ? [el('p', { class: 'petit alerte' }, d.raison)] : []),
-    ...(d.verrouille ? [el('p', { class: 'petit doux' }, 'Corrigé par toi : l’IA n’y touche plus.')] : []),
-    ...(/^https:\/\//.test(d.page ?? '') ? [el('p', { class: 'petit' }, el('a', { href: d.page, target: '_blank', rel: 'noopener noreferrer' }, 'Voir la page qui donne l’horaire'))] : []),
-    el('div', { class: 'actions' },
-      d.etat !== 'publie' && d.seances.length
-        ? bouton('Publier', async () => { await faire('bo_evenement', { p_id: d.id, p_action: 'publier' }); await fini(`« ${d.titre} » est en ligne.`); }, 'principal') : null,
+  const agir = (action, texte) => async () => { await faire('bo_evenement', { p_id: d.id, p_action: action }); await fini(texte); };
+  const dates = d.du === d.au ? jour(d.du) : `${jour(d.du)} au ${jour(d.au)}`;
+  return [
+    nomme(d.titre, `${lieu}, ${CATEGORIES[d.categorie].toLowerCase()}`,
+      d.raison ? el('p', { class: 'petit alerte' }, d.raison) : null,
+      d.verrouille ? 'Corrigé par toi : l’IA n’y touche plus.' : null,
+      /^https:\/\//.test(d.page ?? '') ? el('p', { class: 'petit' }, el('a', { class: 'lien', href: d.page, target: '_blank', rel: 'noopener noreferrer' }, 'Page de l’horaire')) : null),
+    [el('p', {}, dates), el('p', { class: 'petit doux' }, resumeSeances(d), d.horaires === 'estime' ? ' (estimé)' : '')],
+    [el('p', { class: 'petit' }, PUBLICS[d.public] ?? 'Pas encore connu'), d.visiteurs ? el('p', { class: 'petit doux' }, nombre(d.visiteurs, 'visiteur')) : null],
+    actions(
+      d.etat !== 'publie' && d.seances.length ? bouton('Publier', agir('publier', `« ${d.titre} » est en ligne.`), 'principal') : null,
       bouton(d.seances.length ? 'Corriger' : 'Donner l’horaire', corriger),
-      ['a_verifier', 'annule', 'masque'].includes(d.etat)
-        ? bouton('Chercher encore', async () => { await faire('bo_evenement', { p_id: d.id, p_action: 'relancer' }); await fini('La recherche reprendra au prochain passage.'); }) : null,
-      ['masque', 'annule'].includes(d.etat) ? null
-        : bouton('Cacher', async () => {
-          if (!confirm(`Cacher « ${d.titre} » dans l’app ?`)) return;
-          await faire('bo_evenement', { p_id: d.id, p_action: 'masquer' });
-          await fini(`« ${d.titre} » est caché.`);
-        }, 'danger')));
+      ['a_verifier', 'annule', 'masque'].includes(d.etat) ? bouton('Chercher encore', agir('relancer', 'La recherche reprendra au prochain passage.')) : null,
+      ['masque', 'annule'].includes(d.etat) ? null : bouton('Cacher', async () => {
+        if (await demander(`Cacher « ${d.titre} » ?`, 'Il disparaît de l’app à toutes ses dates. Tu pourras le republier.', 'Cacher')) await agir('masquer', `« ${d.titre} » est caché.`)();
+      }, 'discret')),
+  ];
 
   function corriger() {
-    const titre = el('input', { value: d.titre, maxlength: 90, required: true });
-    const publicVise = el('select', {}, Object.entries(PUBLICS).map(([id, nom]) => el('option', { value: id }, nom)));
-    publicVise.value = d.public ?? 'grand_public';
-    const jours = el('div');
+    const titre = champTexte({ value: d.titre, maxlength: 90, required: true });
+    const publicVise = choixDans(Object.entries(PUBLICS), d.public ?? 'grand_public');
+    const jours = el('div', { class: 'formulaire' });
     const ajouter = (j, debut, fin) => {
       const ligne = el('fieldset', { class: 'seance' },
-        el('label', {}, 'Jour', el('input', { type: 'date', value: j, required: true })),
-        el('label', {}, 'Début', el('input', { type: 'time', value: debut, required: true })),
-        el('label', {}, 'Fin', el('input', { type: 'time', value: fin })),
+        champ('Jour', champTexte({ type: 'date', value: j, required: true })),
+        champ('Début', champTexte({ type: 'time', value: debut, required: true })),
+        champ('Fin', champTexte({ type: 'time', value: fin })),
         bouton('Retirer', () => ligne.remove(), 'discret'));
       jours.append(ligne);
     };
     if (d.seances.length) d.seances.forEach((s) => ajouter(s.debut.slice(0, 10), s.debut.slice(11), s.fin?.slice(11) ?? ''));
     else ajouter(d.du, '', '');
-    const formulaire = el('form', {},
-      el('label', {}, 'Titre', titre),
-      el('label', {}, 'Qui vient ?', publicVise),
-      el('p', { class: 'petit doux' }, 'Le public change l’intérêt affiché aux chauffeurs. Sans heure de fin, la durée habituelle est utilisée.'),
+    const formulaire = el('form', { class: 'formulaire' },
+      champ('Titre', titre),
+      champ('Qui vient ?', publicVise),
       jours,
-      el('div', { class: 'actions' },
-        bouton('Ajouter un jour', () => {
-          const dernier = jours.lastElementChild?.querySelectorAll('input');
-          const suivant = dernier?.[0].value ? new Date(Date.parse(`${dernier[0].value}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : d.du;
-          ajouter(suivant, dernier?.[1].value ?? '', dernier?.[2].value ?? '');
-        })),
-      el('div', { class: 'actions' }, el('button', { class: 'principal' }, 'Enregistrer et publier'), bouton('Annuler', normal, 'discret')));
+      actions(bouton('Ajouter un jour', () => {
+        const dernier = jours.lastElementChild?.querySelectorAll('input');
+        const suivant = dernier?.[0].value ? new Date(Date.parse(`${dernier[0].value}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : d.du;
+        ajouter(suivant, dernier?.[1].value ?? '', dernier?.[2].value ?? '');
+      })),
+      envoyer('Enregistrer et publier'));
     formulaire.addEventListener('submit', async (e) => {
       e.preventDefault();
       const seances = [...jours.children].map((l) => {
@@ -383,16 +485,19 @@ function carteEvenement(d, lieu) {
       });
       try {
         await faire('bo_evenement', { p_id: d.id, p_action: 'publier', p_seances: seances, p_titre: titre.value, p_public: publicVise.value });
+        fermer();
         await fini(`« ${titre.value} » est corrigé et en ligne.`);
       } catch (erreur) {
         dire(erreur.message);
       }
     });
-    carte.replaceChildren(formulaire);
-    titre.focus();
+    let fermer;
+    fenetre('Corriger l’événement', 'Le public change l’intérêt affiché aux chauffeurs. Sans heure de fin, la durée habituelle est utilisée.', (f) => {
+      fermer = f;
+      formulaire.append(bouton('Annuler', f, 'discret'));
+      return formulaire;
+    });
   }
-  normal();
-  return carte;
 }
 
 // --- Lieux ---------------------------------------------------------------------------------
@@ -412,24 +517,31 @@ async function pageLieux() {
     quartier: (l) => [l.contexte],
     salle: (l) => [l.places ? nombre(l.places, 'place') : null, l.transports ? `Transports : ${l.transports}` : null],
   };
-  const recherche = el('input', { type: 'search', placeholder: 'Chercher un lieu', 'aria-label': 'Chercher un lieu' });
+  const recherche = chercher('Chercher un lieu');
+  const onglets = el('div', { class: 'defile' });
   const zone = el('div');
   const dessiner = () => {
     const q = simple(recherche.value);
-    zone.replaceChildren(
-      filtres(GENRES.map(([id, nom]) => [id, `${nom} · ${tous[id].length}`]), genreChoisi, (id) => { genreChoisi = id; dessiner(); }),
-      liste(tous[genreChoisi].filter((l) => simple(l.nom).includes(q)).map((l) => el('li', { class: 'carte ligne' },
-        el('div', {}, el('h4', {}, l.nom), el('p', { class: 'petit doux' }, detail[genreChoisi](l).filter(Boolean).join(' · ')), l.actif ? null : el('p', { class: 'petit alerte' }, 'Caché dans l’app')),
-        bouton(l.actif ? 'Cacher' : 'Remontrer', async () => {
+    onglets.replaceChildren(filtres(GENRES.map(([id, nom]) => [id, `${nom} (${tous[id].length})`]), genreChoisi, (id) => { genreChoisi = id; dessiner(); }));
+    zone.replaceChildren(tableau(['Lieu', 'À savoir', 'Dans l’app', ''], tous[genreChoisi].filter((l) => simple(l.nom).includes(q)).map((l) => {
+      const [chiffres, contexte] = genreChoisi === 'quartier' ? [null, ...detail.quartier(l)] : detail[genreChoisi](l);
+      return [
+        nomme(l.nom, chiffres),
+        el('span', { class: 'petit doux' }, contexte ?? ''),
+        l.actif ? etiquette('Visible', 'ok') : etiquette('Caché', 'alerte'),
+        actions(bouton(l.actif ? 'Cacher' : 'Remontrer', async () => {
+          if (l.actif && !(await demander(`Cacher ${l.nom} ?`, 'Le lieu disparaît de la carte de tous les chauffeurs en quelques minutes. Tu pourras le remontrer.', 'Cacher'))) return;
           await faire('bo_lieu', { p_genre: genreChoisi, p_id: l.id, p_actif: !l.actif });
           l.actif = !l.actif;
           dire(l.actif ? `${l.nom} est de nouveau visible.` : `${l.nom} est caché.`);
           dessiner();
-        }))), 'Aucun lieu.'));
+        })),
+      ];
+    }), 'Aucun lieu ne correspond.'));
   };
   recherche.addEventListener('input', dessiner);
   dessiner();
-  return [el('p', { class: 'doux' }, 'Les lieux « d’habitude » de la carte. Cacher un lieu le retire pour tous les chauffeurs, en quelques minutes.'), el('div', { class: 'filtres' }, recherche), zone];
+  return [el('p', { class: 'doux' }, 'Les lieux « d’habitude » de la carte.'), el('div', { class: 'barre' }, onglets, recherche), zone];
 }
 
 // --- Chauffeurs --------------------------------------------------------------------------------
@@ -437,31 +549,33 @@ async function pageLieux() {
 async function pageChauffeurs() {
   const tous = await lire('chauffeurs', { select: 'id,pseudo,identifiant,type,role,statut,parrain_id,score_confiance,invitations_restantes,en_ligne,cree_le,plateformes', order: 'cree_le.desc', limit: '1000' });
   const noms = Object.fromEntries(tous.map((c) => [c.id, c.pseudo]));
-  const recherche = el('input', { type: 'search', placeholder: 'Chercher un pseudo', 'aria-label': 'Chercher un pseudo' });
+  const recherche = chercher('Chercher un pseudo');
   const zone = el('div');
-  const statut = async (c, s, question, fin) => {
-    if (!confirm(question)) return;
+  const statut = async (c, s, question, aide, action, fin) => {
+    if (!(await demander(question, aide, action))) return;
     await faire('bo_chauffeur_statut', { p_id: c.id, p_statut: s });
     dire(fin);
     await ouvrir('chauffeurs');
   };
   const dessiner = () => {
     const q = simple(recherche.value);
-    zone.replaceChildren(liste(tous.filter((c) => simple(`${c.pseudo} ${c.identifiant}`).includes(q)).map((c) => el('li', { class: 'carte' },
-      el('h4', {}, c.pseudo, ' ', el('span', { class: 'doux petit' }, `@${c.identifiant}`)),
-      el('p', { class: 'petit doux' }, [c.type === 'vtc' ? 'VTC' : 'Taxi', c.role === 'admin' ? 'administrateur' : null, `inscrit le ${jour(c.cree_le.slice(0, 10))}`, c.en_ligne ? 'en ligne' : 'hors ligne'].filter(Boolean).join(' · ')),
-      el('p', { class: 'petit doux' }, [c.parrain_id ? `invité par ${noms[c.parrain_id] ?? '?'}` : 'sans parrain', `${nombre(tous.filter((f) => f.parrain_id === c.id).length, 'filleul')}`, `confiance ${c.score_confiance}/100`, c.invitations_restantes === null ? 'invitations illimitées' : `${nombre(c.invitations_restantes, 'invitation')} en réserve`].join(' · ')),
-      c.statut !== 'actif' ? el('p', { class: 'erreur petit' }, c.statut === 'banni' ? 'Banni' : 'Suspendu') : null,
-      c.role === 'admin' ? null : el('div', { class: 'actions' },
+    zone.replaceChildren(tableau(['Chauffeur', 'Parrainage', 'Confiance', 'État', ''], tous.filter((c) => simple(`${c.pseudo} ${c.identifiant}`).includes(q)).map((c) => [
+      nomme(c.pseudo, `@${c.identifiant}, ${c.type === 'vtc' ? 'VTC' : 'taxi'}${c.role === 'admin' ? ', administrateur' : ''}`, `Inscrit le ${jour(c.cree_le.slice(0, 10))}`),
+      [el('p', { class: 'petit' }, c.parrain_id ? `Invité par ${noms[c.parrain_id] ?? '?'}` : 'Sans parrain'),
+        el('p', { class: 'petit doux' }, `${nombre(tous.filter((f) => f.parrain_id === c.id).length, 'filleul')}, ${c.invitations_restantes === null ? 'invitations illimitées' : `${nombre(c.invitations_restantes, 'invitation')} en réserve`}`)],
+      `${c.score_confiance}/100`,
+      c.statut !== 'actif' ? etiquette(c.statut === 'banni' ? 'Banni' : 'Suspendu', 'erreur') : c.en_ligne ? etiquette('En ligne', 'ok') : etiquette('Hors ligne'),
+      c.role === 'admin' ? '' : actions(
         c.statut === 'actif' ? bouton('Donner 1 invitation', async () => { await faire('bo_donner_invitations', { p_id: c.id, p_nombre: 1 }); dire(`1 invitation de plus pour ${c.pseudo}.`); await ouvrir('chauffeurs'); }) : null,
         c.statut === 'actif'
-          ? bouton('Suspendre', () => statut(c, 'suspendu', `Suspendre ${c.pseudo} ? L’app lui sera fermée jusqu’à ce que tu le réactives.`, `${c.pseudo} est suspendu.`), 'danger')
-          : bouton('Réactiver', () => statut(c, 'actif', `Réactiver ${c.pseudo} ?`, `${c.pseudo} est réactivé.`)),
-        c.statut !== 'banni' ? bouton('Bannir', () => statut(c, 'banni', `Bannir ${c.pseudo} ? Son compte sera fermé et ses signaux retirés.`, `${c.pseudo} est banni.`), 'danger') : null))), 'Aucun chauffeur.'));
+          ? bouton('Suspendre', () => statut(c, 'suspendu', `Suspendre ${c.pseudo} ?`, 'L’app lui sera fermée jusqu’à ce que tu le réactives.', 'Suspendre', `${c.pseudo} est suspendu.`))
+          : bouton('Réactiver', () => statut(c, 'actif', `Réactiver ${c.pseudo} ?`, 'L’app lui sera de nouveau ouverte.', 'Réactiver', `${c.pseudo} est réactivé.`)),
+        c.statut !== 'banni' ? bouton('Bannir', () => statut(c, 'banni', `Bannir ${c.pseudo} ?`, 'Son compte sera fermé et ses signaux retirés.', 'Bannir', `${c.pseudo} est banni.`), 'danger') : null),
+    ]), 'Aucun chauffeur ne correspond.'));
   };
   recherche.addEventListener('input', dessiner);
   dessiner();
-  return [el('div', { class: 'filtres' }, recherche), zone];
+  return [el('div', { class: 'barre' }, recherche), zone];
 }
 
 // --- Feedbacks et signaux --------------------------------------------------------------------------
@@ -477,21 +591,76 @@ async function pageAvis() {
   ]);
   const noms = Object.fromEntries(chauffeurs.map((c) => [c.id, c.pseudo]));
   return [
-    el('h3', {}, 'Feedbacks'),
-    liste(avis.map((a) => el('li', { class: 'carte' },
-      el('h4', {}, TYPES_AVIS[a.type] ?? a.type),
-      el('p', {}, a.texte),
-      el('p', { class: 'petit doux' }, [a.pseudo, quand(a.cree_le), a.version, a.nb_captures ? nombre(a.nb_captures, 'capture') : null].filter(Boolean).join(' · ')),
-      el('div', { class: 'actions' },
+    section('Feedbacks'),
+    tableau(['Message', 'Envoyé par', 'Type', ''], avis.map((a) => [
+      [el('p', {}, a.texte), a.nb_captures ? el('p', { class: 'petit doux' }, `${nombre(a.nb_captures, 'capture')}, à regarder dans l’app (Feedbacks reçus)`) : null],
+      nomme(a.pseudo ?? 'Compte supprimé', quand(a.cree_le), a.version),
+      etiquette(TYPES_AVIS[a.type] ?? a.type, a.type === 'probleme' && !a.traite_le ? 'alerte' : undefined),
+      actions(a.traite_le ? etiquette('Traité', 'ok') : null,
         bouton(a.traite_le ? 'Remettre à traiter' : 'Marquer comme traité', async () => { await faire('traiter_avis', { p_id: a.id, p_traite: !a.traite_le }); await ouvrir('avis'); }, a.traite_le ? 'discret' : '')),
-      a.nb_captures ? el('p', { class: 'petit doux' }, 'Les captures se regardent dans l’app, page « Feedbacks reçus ».') : null)), 'Aucun feedback.'),
-    el('h3', {}, 'Derniers signaux de demande'),
-    liste(signaux.map((s) => {
+    ]), 'Aucun feedback pour l’instant.'),
+    section('Derniers signaux de demande'),
+    tableau(['Signal', 'Chauffeur', 'État', ''], signaux.map((s) => {
       const actif = !s.retire && Date.parse(s.expire_le) > Date.now();
-      return el('li', { class: 'carte ligne' },
-        el('div', {}, el('h4', {}, NIVEAUX[s.niveau]), el('p', { class: 'petit doux' }, `${noms[s.auteur_id] ?? '?'} · ${quand(s.cree_le)} · ${actif ? `visible jusqu’à ${heure(s.expire_le)}` : 'terminé'}`)),
-        actif ? bouton('Retirer', async () => { await faire('bo_retirer_signal', { p_id: s.id }); dire('Signal retiré de la carte.'); await ouvrir('avis'); }, 'danger') : null);
-    }), 'Aucun signal.'),
+      return [
+        nomme(NIVEAUX[s.niveau], quand(s.cree_le)),
+        noms[s.auteur_id] ?? '?',
+        actif ? etiquette(`Visible jusqu’à ${heure(s.expire_le)}`, 'ok') : etiquette('Terminé'),
+        actif ? actions(bouton('Retirer', async () => { await faire('bo_retirer_signal', { p_id: s.id }); dire('Signal retiré de la carte.'); await ouvrir('avis'); }, 'danger')) : '',
+      ];
+    }), 'Aucun signal pour l’instant.'),
+  ];
+}
+
+// --- Fonctionnalités à venir ---------------------------------------------------------------------
+
+const ETATS_IDEE = [['en_cours', 'En cours'], ['prevue', 'Prévue'], ['idee', 'Idée'], ['en_ligne', 'En ligne'], ['ecartee', 'Écartée']];
+const TITRES_IDEE = { en_cours: 'En cours', prevue: 'Prévues', idee: 'Idées', en_ligne: 'En ligne', ecartee: 'Écartées' };
+const PRIORITES = [['1', 'Haute'], ['2', 'Moyenne'], ['3', 'Basse']];
+
+async function pageFonctionnalites() {
+  const idees = await lire('fonctionnalites', { select: '*', order: 'priorite,id' });
+  const enregistrer = async (f, message) => {
+    await faire('bo_fonctionnalite', { p_id: f.id ?? null, p_titre: f.titre, p_description: f.description, p_etat: f.etat, p_priorite: Number(f.priorite), p_avant: f.avant || null });
+    dire(message);
+    await ouvrir('fonctionnalites');
+  };
+  const modifier = (f) => {
+    const titre = champTexte({ value: f.titre, minlength: 3, maxlength: 80, required: true });
+    const description = el('textarea', { class: 'textarea', rows: 4, maxlength: 1000 });
+    description.value = f.description;
+    const avant = champTexte({ value: f.avant ?? '', maxlength: 300 });
+    const etat = choixDans(ETATS_IDEE, f.etat);
+    const priorite = choixDans(PRIORITES, String(f.priorite));
+    fenetre(f.id ? 'Modifier la fonctionnalité' : 'Ajouter une idée', null, (fermer) => {
+      const formulaire = el('form', { class: 'formulaire' },
+        champ('Titre', titre), champ('À quoi ça sert ?', description), champ('À régler avant (facultatif)', avant), champ('État', etat), champ('Priorité', priorite),
+        envoyer(f.id ? 'Enregistrer' : 'Ajouter l’idée'), bouton('Annuler', fermer, 'discret'));
+      formulaire.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await enregistrer({ id: f.id, titre: titre.value, description: description.value, avant: avant.value, etat: etat.value, priorite: priorite.value }, f.id ? 'Fonctionnalité enregistrée.' : 'Idée ajoutée.');
+          fermer();
+        } catch (erreur) {
+          dire(erreur.message);
+        }
+      });
+      return formulaire;
+    });
+  };
+  $('outils').replaceChildren(bouton('Ajouter une idée', () => modifier({ titre: '', description: '', etat: 'idee', priorite: 2 }), 'principal'));
+  return [
+    el('p', { class: 'doux' }, 'Tes idées gardées pour plus tard. Rien n’est codé sans ta demande.'),
+    ...ETATS_IDEE.flatMap(([id]) => {
+      const groupe = idees.filter((f) => f.etat === id);
+      if (!groupe.length) return [];
+      return [section(`${TITRES_IDEE[id]} (${groupe.length})`), tableau(['Fonctionnalité', 'À régler avant', 'Priorité', 'État', ''], groupe.map((f) => {
+        const etat = choixDans(ETATS_IDEE, f.etat, { 'aria-label': `État de ${f.titre}` });
+        etat.addEventListener('change', () => enregistrer({ ...f, etat: etat.value }, `« ${f.titre} » : ${etat.selectedOptions[0].text.toLowerCase()}.`).catch((e) => { etat.value = f.etat; dire(e.message); }));
+        return [nomme(f.titre, f.description), el('span', { class: 'petit doux avant' }, f.avant ?? ''),
+          etiquette(PRIORITES[f.priorite - 1][1], f.priorite === 1 ? 'principal' : undefined), etat, actions(bouton('Modifier', () => modifier(f)))];
+      }))];
+    }),
   ];
 }
 
@@ -503,33 +672,31 @@ async function pageSources() {
   const ia = r.depenses.copilote ?? { cout: 0, appels: 0 };
   const part = Math.min(100, (veille.cout / (r.plafond || 1)) * 100);
   const enPanne = (s) => s.actif && s.echecs > 0;
+  $('outils').replaceChildren(bouton('Lancer un passage', async () => { await faire('bo_lancer_veille'); dire('C’est parti : reviens voir dans 2 minutes.'); }, 'principal'));
+  const barre = el('i');
+  barre.style.width = `${part}%`;
   return [
-    el('h3', {}, 'Dépenses d’IA ce mois-ci'),
-    el('div', { class: 'carte' },
-      el('p', {}, el('b', {}, dollars(veille.cout)), ` sur ${dollars(r.plafond)} pour la mise à jour des événements`),
-      el('div', { class: 'jauge', role: 'img', 'aria-label': `${Math.round(part)} % du budget utilisé` }, (() => { const i = el('i'); i.style.width = `${part}%`; return i; })()),
+    section('Dépenses d’IA ce mois-ci'),
+    el('div', { class: 'bloc' },
+      el('p', {}, el('b', { class: 'fort' }, dollars(veille.cout)), ` sur ${dollars(r.plafond)} pour la mise à jour des événements`),
+      el('div', { class: 'jauge', role: 'img', 'aria-label': `${Math.round(part)} % du budget utilisé` }, barre),
       el('p', { class: 'petit doux' }, `${nombre(veille.appels, 'page lue', 'pages lues')}, ${nombre(veille.recherches, 'recherche')}. Au plafond, tout s’arrête jusqu’au mois suivant.`),
-      el('p', {}, el('b', {}, dollars(ia.cout)), ` pour ${nombre(ia.appels, 'conseil')} de ZoniGo IA`),
+      el('p', {}, el('b', { class: 'fort' }, dollars(ia.cout)), ` pour ${nombre(ia.appels, 'conseil')} de ZoniGo IA`),
       el('p', { class: 'petit doux' }, 'Calculé d’après les tarifs. La facture exacte est sur le site d’Anthropic.')),
-    el('h3', {}, 'Mise à jour des événements'),
-    el('p', { class: 'doux' }, `Chaque nuit, toute seule. Dernier passage : ${quand(r.veille_lue_le)}.`),
-    el('div', { class: 'actions' }, bouton('Lancer un passage maintenant', async () => { await faire('bo_lancer_veille'); dire('C’est parti : reviens voir dans 2 minutes.'); }, 'principal')),
-    el('h3', {}, 'Autres sources'),
-    liste([
+    section('Autres sources'),
+    tableau(['Source', 'Mise à jour', 'État'], [
       ...(r.autres_sources ?? []).map((s) => ({ nom: s.source === 'football-data' ? 'Matchs de foot' : 'Agenda public', le: s.le, erreur: s.erreur })),
-      ...(r.vols ?? []).map((v) => ({ nom: v.icao === 'LFPG' ? 'Vols de CDG' : 'Vols d’Orly', le: v.le, erreur: v.erreur, plus: v.reste === null ? null : `${nombre(v.reste, 'unité')} de vols en réserve ce mois-ci` })),
-    ].map((s) => el('li', { class: 'carte' }, el('h4', {}, s.nom), el('p', { class: 'petit doux' }, [`Mis à jour : ${quand(s.le)}`, s.plus].filter(Boolean).join(' · ')), s.erreur ? el('p', { class: 'petit erreur' }, s.erreur) : null)), 'Aucune.'),
-    el('h3', {}, `Pages surveillées · ${sources.length}`),
-    liste(sources.sort((a, b) => enPanne(b) - enPanne(a)).map((s) => el('li', { class: 'carte' },
-      el('h4', {}, s.nom),
-      el('p', { class: 'petit doux' }, [`Lue : ${quand(s.lu_le)}`, s.nb_evenements === null ? null : nombre(s.nb_evenements, 'événement'), s.change_le ? `dernier changement : ${quand(s.change_le)}` : null].filter(Boolean).join(' · ')),
-      s.derniere_erreur ? el('p', { class: 'petit erreur' }, s.derniere_erreur) : null,
-      s.actif ? null : el('p', { class: 'petit alerte' }, 'En pause'),
-      s.actif && s.echecs >= 10 ? el('p', { class: 'petit alerte' }, 'Abandonnée après 10 échecs. « Relire » pour réessayer.') : null,
-      el('div', { class: 'actions' },
-        s.adresse ? el('a', { href: s.adresse, target: '_blank', rel: 'noopener noreferrer', class: 'petit' }, 'Voir la page') : null,
-        bouton('Relire maintenant', async () => { await faire('bo_source', { p_id: s.id, p_action: 'relire' }); dire('Lecture lancée : reviens voir dans 2 minutes.'); }),
-        bouton(s.actif ? 'Mettre en pause' : 'Reprendre', async () => { await faire('bo_source', { p_id: s.id, p_action: s.actif ? 'pause' : 'reprendre' }); await ouvrir('sources'); }, 'discret')))), 'Aucune.'),
+      ...(r.vols ?? []).map((v) => ({ nom: v.icao === 'LFPG' ? 'Vols de CDG' : 'Vols d’Orly', le: v.le, erreur: v.erreur, plus: v.reste === null ? null : `${nombre(v.reste, 'unité')} en réserve ce mois-ci` })),
+    ].map((s) => [nomme(s.nom, s.plus), quand(s.le), s.erreur ? [etiquette('En panne', 'erreur'), el('p', { class: 'petit doux' }, s.erreur)] : etiquette('Marche', 'ok')]), 'Aucune source.'),
+    section(`Pages surveillées (${sources.length})`, `Lues chaque nuit, toutes seules. Dernier passage : ${quand(r.veille_lue_le)}.`),
+    tableau(['Page', 'Lue', 'État', ''], sources.sort((a, b) => enPanne(b) - enPanne(a)).map((s) => [
+      nomme(s.nom, s.adresse ? el('p', { class: 'petit' }, el('a', { class: 'lien', href: s.adresse, target: '_blank', rel: 'noopener noreferrer' }, 'Voir la page')) : null, s.derniere_erreur ? el('p', { class: 'petit erreur' }, s.derniere_erreur) : null),
+      [el('p', { class: 'petit' }, quand(s.lu_le)), s.nb_evenements === null ? null : el('p', { class: 'petit doux' }, nombre(s.nb_evenements, 'événement'))],
+      !s.actif ? etiquette('En pause', 'alerte') : s.echecs >= 10 ? etiquette('Abandonnée', 'erreur') : s.echecs > 0 ? etiquette('En panne', 'erreur') : etiquette('Marche', 'ok'),
+      actions(
+        bouton('Relire', async () => { await faire('bo_source', { p_id: s.id, p_action: 'relire' }); dire('Lecture lancée : reviens voir dans 2 minutes.'); }),
+        bouton(s.actif ? 'Mettre en pause' : 'Reprendre', async () => { await faire('bo_source', { p_id: s.id, p_action: s.actif ? 'pause' : 'reprendre' }); await ouvrir('sources'); }, 'discret')),
+    ]), 'Aucune page.'),
   ];
 }
 
@@ -550,24 +717,23 @@ async function pageReglages() {
   return [
     el('p', { class: 'doux' }, 'Un changement s’applique à tous les chauffeurs, sans nouvelle version de l’app.'),
     ...protegesALaFin.flatMap(([nom, reglages]) => [
-      el('h3', {}, nom),
-      nom === 'Protégés' ? el('p', { class: 'petit doux' }, 'Durées annoncées dans la politique de confidentialité, et fonction en attente d’un avis juridique : à changer avec Claude.') : null,
-      liste(reglages.map((r) => {
-        if (protege(r)) return el('li', { class: 'carte ligne' }, el('div', {}, r.description), el('b', {}, r.valeur === false ? 'Éteint' : String(r.valeur)));
+      section(nom, nom === 'Protégés' ? 'Durées annoncées dans la politique de confidentialité, et fonction en attente d’un avis juridique : à changer avec Claude.' : null),
+      tableau(['Réglage', 'Valeur'], reglages.map((r) => {
+        if (protege(r)) return [r.description, el('div', { class: 'reglage' }, el('b', { class: 'fort' }, r.valeur === false ? 'Éteint' : String(r.valeur)))];
         const enregistrer = async (v) => { await faire('bo_reglage', { p_cle: r.cle, p_valeur: v }); dire('Réglage enregistré.'); await ouvrir('reglages'); };
         if (INTERRUPTEURS.includes(r.cle)) {
-          return el('li', { class: 'carte ligne' }, el('div', {}, r.description, el('p', { class: r.valeur ? 'ok' : 'alerte' }, r.valeur ? 'En marche' : 'Arrêté')),
-            bouton(r.valeur ? 'Arrêter' : 'Mettre en marche', async () => { if (!r.valeur || confirm('Arrêter pour tous les chauffeurs ?')) await enregistrer(r.valeur ? 0 : 1); }));
+          return [r.description, el('div', { class: 'reglage' }, r.valeur ? etiquette('En marche', 'ok') : etiquette('Arrêté', 'alerte'),
+            bouton(r.valeur ? 'Arrêter' : 'Mettre en marche', async () => { if (!r.valeur || await demander('Arrêter cette fonction ?', `${r.description} L’arrêt vaut pour tous les chauffeurs.`, 'Arrêter')) await enregistrer(r.valeur ? 0 : 1); }))];
         }
-        const champ = el('input', { type: 'number', min: 0, step: 'any', value: r.valeur, 'aria-label': r.description });
-        champ.style.width = '7rem';
-        return el('li', { class: 'carte ligne' }, el('div', {}, r.description), el('div', { class: 'ligne' }, champ, bouton('Enregistrer', async () => {
-          const v = champ.valueAsNumber;
+        const valeur = champTexte({ type: 'number', min: 0, step: 'any', value: r.valeur, 'aria-label': r.description });
+        return [r.description, el('div', { class: 'reglage' }, valeur, bouton('Enregistrer', async () => {
+          const v = valeur.valueAsNumber;
           if (!Number.isFinite(v)) throw new Error('Écris un nombre.');
           if (v === r.valeur) return dire('Rien n’a changé.');
           return enregistrer(v);
-        })));
-      }), '')].filter(Boolean)),
+        }))];
+      }), ''),
+    ]),
   ];
 }
 
@@ -579,11 +745,12 @@ const ACTIONS = {
   chauffeur_suspendu: 'Chauffeur suspendu', chauffeur_banni: 'Chauffeur banni', chauffeur_actif: 'Chauffeur réactivé',
   invitations_donnees: 'Invitation donnée', signal_retire: 'Signal retiré', source_relire: 'Page relue', source_pause: 'Page en pause',
   source_reprendre: 'Page reprise', veille_lancee: 'Passage lancé', reglage: 'Réglage changé', avis_traite: 'Feedback traité',
+  fonctionnalite_ajoutee: 'Idée ajoutée', fonctionnalite_modifiee: 'Fonctionnalité modifiée',
   avis_a_traiter: 'Feedback remis à traiter', compte_supprime_par_chauffeur: 'Compte supprimé par le chauffeur',
 };
 
 async function pageJournal() {
-  const [actions, changements, chauffeurs] = await Promise.all([
+  const [actionsFaites, changements, chauffeurs] = await Promise.all([
     lire('journal_admin', { select: 'id,action,cible,details,le,admin_id', order: 'le.desc', limit: '100' }),
     lire('dossiers_evenements', { select: 'titre,etat,maj_le,horaires,raison,verrouille', order: 'maj_le.desc', limit: '40' }),
     lire('chauffeurs', { select: 'id,pseudo', limit: '1000' }),
@@ -591,16 +758,22 @@ async function pageJournal() {
   const noms = Object.fromEntries(chauffeurs.map((c) => [c.id, c.pseudo]));
   const etats = { publie: 'En ligne', a_verifier: 'À vérifier', a_completer: 'Horaire recherché', masque: 'Caché', annule: 'Annulé' };
   return [
-    el('h3', {}, 'Ce que l’IA a fait dernièrement'),
-    liste(changements.filter((d) => !d.verrouille).map((d) => el('li', { class: 'carte' }, el('h4', {}, d.titre), el('p', { class: 'petit doux' }, [quand(d.maj_le), d.raison ?? etats[d.etat]].filter(Boolean).join(' · ')))), 'Rien pour l’instant.'),
-    el('h3', {}, 'Actions d’administration'),
-    liste(actions.map((a) => el('li', { class: 'carte' }, el('h4', {}, ACTIONS[a.action] ?? a.action),
-      el('p', { class: 'petit doux' }, [quand(a.le), noms[a.admin_id], noms[a.cible] ?? a.cible, a.action === 'reglage' ? `${a.details.avant} → ${a.details.apres}` : null].filter(Boolean).join(' · ')))), 'Aucune action.'),
+    section('Ce que l’IA a fait dernièrement'),
+    tableau(['Événement', 'Résultat', 'Quand'], changements.filter((d) => !d.verrouille).map((d) => [
+      nomme(d.titre, d.raison), etiquette(etats[d.etat] ?? d.etat, d.etat === 'publie' ? 'ok' : d.etat === 'a_verifier' ? 'alerte' : undefined), el('span', { class: 'petit doux' }, quand(d.maj_le)),
+    ]), 'Rien pour l’instant.'),
+    section('Actions d’administration'),
+    tableau(['Action', 'Par', 'Quand'], actionsFaites.map((a) => [
+      nomme(ACTIONS[a.action] ?? a.action, [noms[a.cible] ?? a.cible, a.action === 'reglage' ? `${a.details.avant} devient ${a.details.apres}` : null].filter(Boolean).join(' : ')),
+      noms[a.admin_id] ?? '', el('span', { class: 'petit doux' }, quand(a.le)),
+    ]), 'Aucune action.'),
   ];
 }
 
 // --- Départ --------------------------------------------------------------------------------------------------
 
+$('ouvrir-menu').append(icone('menu'));
+$('ouvrir-menu').addEventListener('click', () => $('menu').toggle());
 $('sortir').addEventListener('click', async () => {
   const j = session?.jeton;
   garder(null);
