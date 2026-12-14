@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZoniGo · Gestion</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<!-- Rien ne vient d'ailleurs : seuls nos fichiers et notre base sont autorisés. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src https://fmbbmvmkrtfrdrekoggk.supabase.co; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="/gestion.css">
+</head>
+<body>
+<header id="entete" hidden>
+  <div class="barre">
+    <h1>ZoniGo <span>Gestion</span></h1>
+    <button type="button" class="discret" id="sortir">Se déconnecter</button>
+  </div>
+  <nav id="onglets" aria-label="Rubriques"></nav>
+</header>
+<main id="page" tabindex="-1"><p class="doux">Chargement…</p></main>
+<div id="message" role="status" aria-live="polite"></div>
+<noscript><p class="doux">Cette page a besoin de JavaScript.</p></noscript>
+<script src="/gestion.js"></script>
+</body>
+</html>
