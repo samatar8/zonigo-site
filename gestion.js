@@ -63,6 +63,7 @@ const TRACES = {
   lieux: 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   chauffeurs: 'M5 16v-4l2-5h10l2 5v4M3 16h18M7 16v3M17 16v3M6 12h12',
   avis: 'M4 5h16v11H10l-4 4v-4H4z',
+  utilisation: 'M4 20h16M5 16l4-5 4 3 6-8',
   fonctionnalites: 'M9 18h6M10 21h4M8.5 15C7 13.8 6 12 6 10a6 6 0 1 1 12 0c0 2-1 3.8-2.5 5z',
   sources: 'M4 20V10M10 20V4M16 20v-7M21 20H3',
   reglages: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
@@ -248,6 +249,7 @@ const RUBRIQUES = [
   ['lieux', 'Lieux', pageLieux, 'Sur la carte'],
   ['chauffeurs', 'Chauffeurs', pageChauffeurs, 'Communauté'],
   ['avis', 'Feedbacks et signaux', pageAvis, 'Communauté'],
+  ['utilisation', 'Utilisation', pageUtilisation, 'L’app'],
   ['fonctionnalites', 'Fonctionnalités à venir', pageFonctionnalites, 'L’app'],
   ['sources', 'Sources et coûts', pageSources, 'L’app'],
   ['reglages', 'Réglages', pageReglages, 'L’app'],
@@ -612,6 +614,85 @@ async function pageAvis() {
   ];
 }
 
+// --- Utilisation de l'app -----------------------------------------------------------------------
+
+const PERIODES = [['1', 'Aujourd’hui'], ['7', '7 jours'], ['30', '30 jours']];
+/** Noms envoyés par l'app (src/services/utilisation.ts) → noms lisibles. */
+const PAGES_APP = {
+  carte: 'Carte', liste: 'Liste en pleine page', zonigo_ia: 'ZoniGo IA', signal: 'Panneau « Il y a de la demande ici ? »',
+  lieu: 'Fiche d’un lieu', parametres: 'Profil et paramètres', profil: 'Mon profil', collegues: 'Mes collègues', collegue: 'Profil d’un collègue',
+  inviter: 'Inviter sur ZoniGo', ajouter: 'Ajouter par QR code', icone: 'Choix de l’icône', feedback: 'Envoyer un feedback', avis: 'Feedbacks reçus', suppression: 'Supprimer mon compte',
+};
+const duree = (secondes) => {
+  const min = Math.round(secondes / 60);
+  if (secondes > 0 && min < 1) return 'moins d’1 min';
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
+};
+let periodeChoisie = '7';
+let minuteurUtilisation;
+
+async function pageUtilisation() {
+  const onglets = el('div', { class: 'defile' });
+  const zone = el('div', { class: 'formulaire' });
+  let passage = 0;
+  const charger = async () => {
+    const numero = ++passage;
+    const u = await faire('bo_utilisation', { p_jours: Number(periodeChoisie) });
+    if (numero === passage) zone.replaceChildren(...contenuUtilisation(u));
+  };
+  const dessinerOnglets = () => onglets.replaceChildren(filtres(PERIODES, periodeChoisie, (id) => {
+    periodeChoisie = id;
+    dessinerOnglets();
+    charger().catch((e) => dire(e.message));
+  }));
+  dessinerOnglets();
+  await charger();
+  // Se remet à jour toute seule tant qu'on la regarde.
+  clearInterval(minuteurUtilisation);
+  minuteurUtilisation = setInterval(() => {
+    if (!zone.isConnected) clearInterval(minuteurUtilisation);
+    else if (!document.hidden) charger().catch(() => {});
+  }, 30_000);
+  return [onglets, zone];
+}
+
+function contenuUtilisation(u) {
+  const bloc = (valeur, legende) => el('div', {}, el('b', {}, String(valeur)), el('span', { class: 'petit doux' }, legende));
+  const plusVue = Math.max(1, ...u.pages.map((p) => p.vues));
+  const barre = (vues) => {
+    const remplie = el('i');
+    remplie.style.width = `${(vues / plusVue) * 100}%`;
+    return el('div', { class: 'jauge', 'aria-hidden': 'true' }, remplie);
+  };
+  const VIDE = 'Rien pour l’instant. Les chiffres arrivent quand un chauffeur ouvre une version de l’app qui les envoie.';
+  return [
+    u.active ? null : el('p', { class: 'alerte' }, 'Les statistiques sont arrêtées dans Réglages : rien de nouveau n’arrive.'),
+    el('div', { class: 'chiffres' },
+      bloc(u.maintenant, 'dans l’app maintenant'),
+      bloc(u.actifs, u.actifs > 1 ? 'chauffeurs ont ouvert l’app' : 'chauffeur a ouvert l’app'),
+      bloc(u.ouvertures, u.ouvertures > 1 ? 'ouvertures' : 'ouverture'),
+      bloc(duree(u.secondes), 'passées dans l’app'),
+      bloc(u.ouvertures ? duree(u.secondes / u.ouvertures) : '0 min', 'par ouverture, en moyenne')),
+    el('p', { class: 'petit doux' }, 'Sans compter les administrateurs. Revenir dans l’app après moins de 5 minutes compte comme la même ouverture.'),
+    section('Par chauffeur'),
+    tableau(['Chauffeur', 'Dernière visite', 'Ouvertures', 'Durée', 'Version'], u.chauffeurs.map((c) => [
+      nomme(c.pseudo, `@${c.identifiant}${c.admin ? ', administrateur' : ''}`),
+      c.maintenant ? etiquette('Dans l’app', 'ok') : c.derniere ? quand(c.derniere) : el('span', { class: 'doux' }, 'Aucune visite connue'),
+      c.ouvertures ? [el('p', {}, nombre(c.ouvertures, 'ouverture')), el('p', { class: 'petit doux' }, `sur ${nombre(c.jours, 'jour')}`)] : '',
+      c.ouvertures ? duree(c.secondes) : '',
+      el('span', { class: 'petit doux' }, c.version ?? ''),
+    ]), 'Aucun chauffeur.'),
+    section('Pages vues'),
+    tableau(['Page', 'Vues', 'Chauffeurs'], u.pages.map((p) => [
+      [el('p', { class: 'fort' }, PAGES_APP[p.page] ?? p.page), barre(p.vues)], nombre(p.vues, 'vue'), nombre(p.chauffeurs, 'chauffeur'),
+    ]), VIDE),
+    section('Jour par jour'),
+    tableau(['Jour', 'Chauffeurs', 'Ouvertures', 'Durée'], u.jours.map((j) => [
+      jour(j.jour), nombre(j.chauffeurs, 'chauffeur'), nombre(j.ouvertures, 'ouverture'), duree(j.secondes),
+    ]), VIDE),
+  ].filter(Boolean);
+}
+
 // --- Fonctionnalités à venir ---------------------------------------------------------------------
 
 const ETATS_IDEE = [['en_cours', 'En cours'], ['prevue', 'Prévue'], ['idee', 'Idée'], ['en_ligne', 'En ligne'], ['ecartee', 'Écartée']];
@@ -702,8 +783,8 @@ async function pageSources() {
 
 // --- Réglages ---------------------------------------------------------------------------------------------
 
-const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks']];
-const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte'];
+const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques']];
+const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation'];
 const protege = (r) => /^(conservation_|point_de_vigilance)/.test(r.cle) || typeof r.valeur !== 'number';
 
 async function pageReglages() {

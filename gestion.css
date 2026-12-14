@@ -52,7 +52,8 @@ main { max-width:76rem; padding:1.75rem 2rem 5rem; outline:none; display:grid; g
 
 /* Chiffres du jour : une seule bande, pas une pile de cartes */
 .chiffres { display:grid; grid-template-columns:repeat(auto-fit, minmax(10.5rem, 1fr)); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; gap:1px; background:var(--border); }
-.chiffres button { display:flex; flex-direction:column; justify-content:flex-start; text-align:left; padding:1rem 1.25rem; background:var(--card); cursor:pointer; }
+.chiffres > * { display:flex; flex-direction:column; justify-content:flex-start; text-align:left; padding:1rem 1.25rem; background:var(--card); }
+.chiffres button { cursor:pointer; }
 .chiffres button:hover { background:var(--muted); }
 .chiffres b { display:block; font-size:1.75rem; font-weight:600; line-height:1.25; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
 :is(.chiffres button, summary, .lien):focus-visible { outline:3px solid var(--ring); outline-offset:-3px; }
@@ -101,8 +102,8 @@ main { max-width:76rem; padding:1.75rem 2rem 5rem; outline:none; display:grid; g
   #entete h1 { font-size:1.125rem; line-height:1.25; }
   .secondaire { display:none; }
   .chiffres { grid-template-columns:1fr 1fr; }
-  .chiffres button:last-child { grid-column:1 / -1; }
-  .chiffres button { padding:.75rem 1rem; }
+  .chiffres > :last-child { grid-column:1 / -1; }
+  .chiffres > * { padding:.75rem 1rem; }
   /* Sur téléphone, chaque ligne du tableau devient un bloc. */
   .cadre-table thead { display:none; }
   .cadre-table tr { display:block; padding:.75rem 1rem; }
