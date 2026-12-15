@@ -75,6 +75,26 @@ main { max-width:76rem; padding:1.75rem 2rem 5rem; outline:none; display:grid; g
 .reglage { display:flex; gap:.5rem; justify-content:flex-end; align-items:center; }
 .reglage input[type="number"] { width:6.5rem; }
 
+/* Coûts et offres : jauges (couleur + mot, jamais la couleur seule) */
+.offres td { vertical-align:top; }
+.offres td:first-child { width:30%; }
+.offres td:nth-child(2) { width:42%; }
+.jauge + .petit { margin-top:.25rem; }
+.offres .note { margin-top:.75rem; }
+.jauges { display:grid; gap:.75rem; }
+.jauges .ligne { display:flex; justify-content:space-between; gap:.25rem .75rem; flex-wrap:wrap; font-size:.8125rem; margin-bottom:.25rem; }
+.jauge[data-etat="alerte"] { background:color-mix(in srgb, var(--alerte) 20%, var(--card)); }
+.jauge[data-etat="alerte"] i { background:var(--alerte); }
+.jauge[data-etat="erreur"] { background:color-mix(in srgb, var(--destructive) 20%, var(--card)); }
+.jauge[data-etat="erreur"] i { background:var(--destructive); }
+.jauge i { min-width:2px; border-radius:0 1rem 1rem 0; }
+.colonnes { display:flex; align-items:flex-end; gap:2px; height:9rem; border-bottom:1px solid var(--input); }
+.colonnes button { flex:1 1 0; min-width:0; height:100%; display:flex; align-items:flex-end; justify-content:center; padding:0; border:0; background:none; cursor:pointer; }
+.colonnes i { display:block; width:100%; max-width:1.5rem; background:var(--primary); border-radius:4px 4px 0 0; }
+.colonnes button:is(:hover, :focus-visible, [aria-pressed="true"]) { background:var(--secondary); }
+.colonnes button:focus-visible { outline:3px solid var(--ring); outline-offset:-3px; }
+.deux { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+
 /* Fenêtres et formulaires */
 .dialog > div { max-height:calc(100dvh - 2rem); overflow-y:auto; }
 .dialog > div { width:100%; max-width:min(34rem, calc(100vw - 2rem)); }
@@ -111,6 +131,7 @@ main { max-width:76rem; padding:1.75rem 2rem 5rem; outline:none; display:grid; g
   .cadre-table td:empty { display:none; }
   .cadre-table td:last-child .actions { justify-content:flex-start; flex-wrap:wrap; margin-top:.5rem; }
   .reglage { justify-content:flex-start; }
+  .cadre-table.offres td:nth-child(2) { padding-block:.625rem; }
   .seance { grid-template-columns:1fr 1fr; border-bottom:1px solid var(--border); padding-bottom:.75rem; }
   .seance > :first-child, .seance > button { grid-column:1 / -1; }
 }

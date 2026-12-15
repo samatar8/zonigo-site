@@ -65,6 +65,7 @@ const TRACES = {
   avis: 'M4 5h16v11H10l-4 4v-4H4z',
   utilisation: 'M4 20h16M5 16l4-5 4 3 6-8',
   fonctionnalites: 'M9 18h6M10 21h4M8.5 15C7 13.8 6 12 6 10a6 6 0 1 1 12 0c0 2-1 3.8-2.5 5z',
+  couts: 'M17 6.5A6.5 6.5 0 1 0 17 17.5M4 10.5h9M4 13.5h8',
   sources: 'M4 20V10M10 20V4M16 20v-7M21 20H3',
   reglages: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   journal: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
@@ -251,7 +252,8 @@ const RUBRIQUES = [
   ['avis', 'Feedbacks et signaux', pageAvis, 'Communauté'],
   ['utilisation', 'Utilisation', pageUtilisation, 'L’app'],
   ['fonctionnalites', 'Fonctionnalités à venir', pageFonctionnalites, 'L’app'],
-  ['sources', 'Sources et coûts', pageSources, 'L’app'],
+  ['couts', 'Coûts et offres', pageCouts, 'L’app'],
+  ['sources', 'Sources', pageSources, 'L’app'],
   ['reglages', 'Réglages', pageReglages, 'L’app'],
   ['journal', 'Journal', pageJournal, 'L’app'],
 ];
@@ -291,8 +293,9 @@ async function ouvrir(id) {
 async function demarrer() {
   if (!session) return ecranConnexion();
   let r;
+  let offresAVoir;
   try {
-    r = await faire('bo_resume');
+    [r, offresAVoir] = await Promise.all([faire('bo_resume'), faire('bo_offres_a_voir')]);
   } catch (e) {
     if (/administrateur/.test(e.message)) {
       garder(null);
@@ -304,7 +307,7 @@ async function demarrer() {
     return undefined;
   }
   $('entete').hidden = $('menu').hidden = false;
-  dessinerMenu({ evenements: r.a_verifier, avis: r.avis_a_traiter, sources: r.sources_en_panne });
+  dessinerMenu({ evenements: r.a_verifier, avis: r.avis_a_traiter, couts: offresAVoir, sources: r.sources_en_panne });
   return ouvrir(location.hash.slice(1));
 }
 
@@ -372,7 +375,7 @@ async function pageAujourdhui() {
       chiffre(r.signaux_24h, 'signaux en 24 h', 'avis'),
       chiffre(r.publies, 'événements en ligne', 'evenements'),
       chiffre(r.sans_horaire, 'sans horaire, en recherche', 'evenements'),
-      chiffre(dollars(depense), 'd’IA ce mois-ci', 'sources')),
+      chiffre(dollars(depense), 'd’IA ce mois-ci', 'couts')),
     ...(parJour.size ? [...parJour].flatMap(([j, ev]) => [
       section(nomJour(j)),
       tableau(['Sortie', 'Événement', 'Type', 'Trouvé par', ''], ev.map((e) => [
@@ -621,7 +624,7 @@ const PERIODES = [['1', 'Aujourd’hui'], ['7', '7 jours'], ['30', '30 jours']];
 const PAGES_APP = {
   carte: 'Carte', liste: 'Liste en pleine page', zonigo_ia: 'ZoniGo IA', signal: 'Panneau « Il y a de la demande ici ? »',
   lieu: 'Fiche d’un lieu', parametres: 'Profil et paramètres', profil: 'Mon profil', collegues: 'Mes collègues', collegue: 'Profil d’un collègue',
-  inviter: 'Inviter sur ZoniGo', ajouter: 'Ajouter par QR code', icone: 'Choix de l’icône', feedback: 'Envoyer un feedback', avis: 'Feedbacks reçus', suppression: 'Supprimer mon compte',
+  inviter: 'Inviter sur ZoniGo', ajouter: 'Ajouter par QR code', icone: 'Choix de l’icône', feedback: 'Envoyer un feedback', filtre: 'Filtre de la carte', avis: 'Feedbacks reçus', suppression: 'Supprimer mon compte',
 };
 const duree = (secondes) => {
   const min = Math.round(secondes / 60);
@@ -745,26 +748,227 @@ async function pageFonctionnalites() {
   ];
 }
 
-// --- Sources et coûts ----------------------------------------------------------------------------------
+// --- Coûts et offres -----------------------------------------------------------------------------------
+
+const euros = (n) => `${Number(n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+const DEVISES = { EUR: euros, USD: dollars };
+const moisEnLettres = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+/** Une semaine de mesures au moins avant de prévoir la fin du mois. */
+const JOURS_AVANT_PREVISION = 7;
+
+/** Mois (« 2026-12 ») où une offre a été payée, du premier paiement à aujourd'hui. */
+function moisPayes(o) {
+  if (!o.prix || !o.depuis || o.periode === 'usage') return [];
+  const [annee, mois, j] = o.depuis.split('-').map(Number);
+  const fin = aujourdhui();
+  const payes = [];
+  for (let n = 0; n < 600; n += o.periode === 'an' ? 12 : 1) {
+    const m = new Date(Date.UTC(annee, mois - 1 + n, 1)).toISOString().slice(0, 7);
+    if (`${m}-${String(j).padStart(2, '0')}` > fin) break;
+    payes.push(m);
+  }
+  return payes;
+}
+
+const minuscule = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+
+function etatJauge(j, seuil) {
+  if (!j.limite || !j.alerter) return null;
+  return j.utilise >= j.limite ? 'erreur' : j.utilise >= (j.limite * seuil) / 100 ? 'alerte' : null;
+}
+
+function dessinerJauge(j, seuil, refus) {
+  const ecrire = (n) => (j.unite === '$' ? dollars(n) : Number(n).toLocaleString('fr-FR'));
+  const unite = j.unite === '$' ? '' : ` ${j.unite}`;
+  const quandRepart = { minute: ', au plus, aujourd’hui', jour: ' aujourd’hui', mois: j.renouvele_le > 1 ? ` depuis le ${j.renouvele_le}` : ' ce mois-ci', total: '' }[j.fenetre];
+  const rejets = refus ? el('p', { class: 'petit alerte' }, `${nombre(refus, 'demande refusée', 'demandes refusées')} en 7 jours`) : null;
+  if (j.utilise === null) return el('div', {}, el('div', { class: 'ligne' }, el('span', {}, j.nom), el('span', { class: 'doux' }, 'Pas encore mesuré')), rejets);
+  if (!j.limite) return el('div', {}, el('div', { class: 'ligne' }, el('span', {}, j.nom), el('span', { class: 'doux' }, `${ecrire(j.utilise)}${unite}${quandRepart}`)), rejets);
+  const part = (j.utilise / j.limite) * 100;
+  const etat = etatJauge(j, seuil);
+  const texte = `${ecrire(j.utilise)} sur ${ecrire(j.limite)}${unite}${quandRepart}`;
+  const pourcent = j.utilise > 0 && part < 1 ? 'moins de 1 %' : `${Math.floor(part)} %`;
+  const remplie = el('i', { hidden: j.utilise <= 0 });
+  remplie.style.width = `${Math.min(100, part)}%`;
+  return el('div', {},
+    el('div', { class: 'ligne' }, el('span', {}, j.nom), el('span', { class: etat ?? 'doux' }, etat === 'erreur' ? `Limite atteinte, ${pourcent}` : etat === 'alerte' ? `Bientôt épuisé, ${pourcent}` : pourcent)),
+    el('div', { class: 'jauge', role: 'img', 'aria-label': `${j.nom} : ${texte}, ${pourcent}`, 'data-etat': etat }, remplie),
+    el('p', { class: 'petit doux' }, texte, j.limite_sure ? '' : ' (limite à confirmer)', j.alerter ? '' : ' (limite voulue, la recherche s’arrête seule)'),
+    rejets);
+}
+
+/** Fenêtre « Modifier » : prix, premier paiement, limites et nombre noté à la main. */
+function modifierOffre(o, jauges) {
+  fenetre(o.nom, o.periode === 'usage' ? 'Le prix est calculé tout seul d’après l’utilisation.' : 'Recopie les chiffres de ta facture.', (fermer) => {
+    const prix = champTexte({ type: 'number', min: 0, step: '0.01', value: o.prix ?? '', placeholder: 'À compléter' });
+    const devise = choixDans([['EUR', 'Euros'], ['USD', 'Dollars']], o.devise);
+    const periode = choixDans([['mois', 'Par mois'], ['an', 'Par an']], o.periode);
+    const depuis = champTexte({ type: 'date', value: o.depuis ?? '' });
+    const limites = jauges.filter((j) => j.modifiable).map((j) => [j, champTexte({ type: 'number', min: 0, step: 'any', value: j.limite ?? '' })]);
+    const saisies = jauges.filter((j) => j.manuel).map((j) => [j, champTexte({ type: 'number', min: 0, step: 1, value: j.utilise ?? 0 })]);
+    const lireNombre = (c) => (c.value.trim() === '' ? null : c.valueAsNumber);
+    const aUsage = o.periode === 'usage';
+    return el('form', { class: 'formulaire', onsubmit: async (e) => {
+      e.preventDefault();
+      const changees = (liste, avant) => Object.fromEntries(liste.map(([j, c]) => [j, lireNombre(c)]).filter(([j, v]) => v !== avant(j)).map(([j, v]) => [j.id, v || null]));
+      try {
+        if (!aUsage && lireNombre(prix) > 0 && !depuis.value) throw new Error('Indique la date du premier paiement.');
+        await faire('bo_offre', {
+          p_id: o.id, p_prix: aUsage ? null : lireNombre(prix), p_devise: aUsage ? o.devise : devise.value, p_periode: aUsage ? 'usage' : periode.value,
+          p_depuis: depuis.value || null, p_limites: changees(limites, (j) => j.limite), p_saisies: changees(saisies, (j) => j.utilise),
+        });
+        fermer();
+        dire('Offre enregistrée.');
+        await ouvrir('couts');
+      } catch (erreur) { dire(erreur.message); }
+    } },
+      aUsage ? null : el('div', { class: 'deux' }, champ('Prix (0 = gratuit)', prix), champ('Monnaie', devise)),
+      aUsage ? null : el('div', { class: 'deux' }, champ('Paiement', periode), champ('Premier paiement', depuis)),
+      saisies.map(([j, c]) => champ(`${j.nom} ce mois-ci`, c)),
+      limites.map(([j, c]) => champ(`Limite : ${minuscule(j.nom)}${j.unite && j.unite !== minuscule(j.nom) ? ` (${j.unite})` : ''}`, c)),
+      limites.length ? el('p', { class: 'petit doux' }, 'Laisse une limite vide s’il n’y en a pas.') : null,
+      actions(envoyer('Enregistrer'), bouton('Annuler', fermer)));
+  });
+}
+
+/** Dépenses d'IA des 30 derniers jours : une colonne par jour, le détail au survol ou au toucher. */
+function graphiqueIA(jours) {
+  const parJour = new Map();
+  for (const d of jours) parJour.set(d.jour, { ...parJour.get(d.jour), [d.fonction]: Number(d.cout) });
+  const fin = new Date(`${aujourdhui()}T12:00:00Z`).getTime();
+  const liste = Array.from({ length: 30 }, (_, i) => {
+    const id = new Date(fin - (29 - i) * 86_400_000).toISOString().slice(0, 10);
+    const { veille = 0, copilote = 0 } = parJour.get(id) ?? {};
+    return { id, veille, copilote, total: veille + copilote };
+  });
+  const plusHaut = Math.max(0.01, ...liste.map((j) => j.total));
+  const centimes = (n) => (n > 0 && n < 0.01 ? 'moins de 0,01 $' : dollars(n));
+  const enMots = (j) => `${jour(j.id)} : ${centimes(j.total)}, dont ${centimes(j.veille)} pour les événements et ${centimes(j.copilote)} pour ZoniGo IA`;
+  const detail = el('p', { class: 'petit', 'aria-live': 'polite' }, enMots(liste.at(-1)));
+  const colonnes = liste.map((j, i) => {
+    const barre = el('i');
+    barre.style.height = `${j.total > 0 ? Math.max(1.5, (j.total / plusHaut) * 100) : 0}%`;
+    const montrer = () => {
+      detail.textContent = enMots(j);
+      colonnes.forEach((c, n) => c.setAttribute('aria-pressed', String(n === i)));
+    };
+    return el('button', { type: 'button', 'aria-label': enMots(j), 'aria-pressed': String(i === 29), onmouseenter: montrer, onfocus: montrer, onclick: montrer }, barre);
+  });
+  return el('div', { class: 'bloc' },
+    el('div', { class: 'barre petit doux' }, el('span', {}, `Jour le plus cher : ${dollars(Math.max(...liste.map((j) => j.total)))}`)),
+    el('div', { class: 'colonnes' }, colonnes),
+    el('div', { class: 'barre petit doux' }, el('span', {}, jour(liste[0].id)), el('span', {}, 'Aujourd’hui')),
+    detail);
+}
+
+async function pageCouts() {
+  const r = await faire('bo_couts');
+  const enEuros = (n, devise) => Number(n) * (devise === 'USD' ? r.taux : 1);
+  const jaugesDe = (o) => r.jauges.filter((j) => j.offre === o.id);
+  const aUsage = (o) => o.periode === 'usage';
+  const aCompleter = r.offres.filter((o) => !aUsage(o) && o.prix === null);
+  const parMois = (o) => (aUsage(o) || !o.prix ? 0 : enEuros(o.prix, o.devise) / (o.periode === 'an' ? 12 : 1));
+  const somme = (liste) => liste.reduce((t, n) => t + n, 0);
+  const app = r.offres.filter((o) => o.groupe === 'app');
+  const construction = r.offres.filter((o) => o.groupe === 'construction');
+
+  // IA : déjà dépensé ce mois-ci, puis prévision au même rythme.
+  const ia = { veille: Number(r.ia.veille?.cout ?? 0), copilote: Number(r.ia.copilote?.cout ?? 0) };
+  const iaMois = enEuros(ia.veille + ia.copilote, 'USD');
+  const maintenant = new Date();
+  const debutMois = Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), 1);
+  const finMois = Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth() + 1, 1);
+  const depuisIA = r.ia_depuis ? Date.parse(r.ia_depuis) : Date.now();
+  const mesures = (Date.now() - Math.max(debutMois, depuisIA)) / 86_400_000;
+  const restants = (finMois - Date.now()) / 86_400_000;
+  const prevoir = (c, plafond = Infinity) => Math.min(plafond, c + (c / mesures) * restants);
+  const plafondVeille = r.jauges.find((j) => j.id === 'ia_veille')?.limite ?? Infinity;
+  const fixe = somme(app.map(parMois));
+  const prevu = (Date.now() - depuisIA) / 86_400_000 < JOURS_AVANT_PREVISION || mesures < 2 ? null : fixe + enEuros(prevoir(ia.veille, plafondVeille) + prevoir(ia.copilote), 'USD');
+
+  // Mois par mois : ce qui a vraiment été payé.
+  const parMoisPaye = new Map();
+  const ajouter = (m, quoi, n) => {
+    const l = parMoisPaye.get(m) ?? { app: 0, ia: 0, construction: 0 };
+    l[quoi] += n;
+    parMoisPaye.set(m, l);
+  };
+  for (const o of r.offres) for (const m of moisPayes(o)) ajouter(m, o.groupe, enEuros(o.prix, o.devise));
+  for (const [m, c] of Object.entries(r.ia_mois)) ajouter(m, 'ia', enEuros(c, 'USD'));
+  const historique = [...parMoisPaye].sort(([a], [b]) => b.localeCompare(a));
+  const depuisLeDebut = somme(historique.map(([, l]) => l.app + l.ia + l.construction));
+
+  const bloc = (valeur, legende) => el('div', {}, el('b', {}, valeur), el('span', { class: 'petit doux' }, legende));
+  const claudeManque = construction.some((o) => o.prix === null);
+  const ceMois = fixe + iaMois;
+
+  const prixDe = (o) => {
+    if (aUsage(o)) return nomme(dollars(ia.veille + ia.copilote), 'ce mois-ci, à l’usage');
+    if (o.prix === null) return etiquette('Prix à compléter', 'alerte');
+    if (Number(o.prix) === 0) return el('span', { class: 'ok' }, 'Gratuit');
+    const prochain = o.depuis && o.periode === 'an' ? moisPayes(o).length : 0;
+    return nomme(`${DEVISES[o.devise](o.prix)} par ${o.periode}`,
+      o.periode === 'an' ? `soit ${euros(parMois(o))} par mois` : o.devise === 'USD' ? `environ ${euros(parMois(o))}` : null,
+      prochain ? `Prochain paiement en ${moisEnLettres(`${Number(o.depuis.slice(0, 4)) + prochain}-${o.depuis.slice(5, 7)}`)}` : null);
+  };
+  const tableOffres = (offres) => {
+    const t = tableau(['Offre', 'Utilisation', 'Prix', ''], offres.map((o) => {
+      const jauges = jaugesDe(o);
+      return [
+        nomme(o.nom, o.role, o.lien ? el('p', { class: 'petit' }, el('a', { class: 'lien', href: o.lien, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir le site')) : null),
+        [jauges.length ? el('div', { class: 'jauges' }, jauges.map((j) => dessinerJauge(j, r.seuil, r.refus[j.service]))) : null,
+          o.note ? el('p', { class: `petit doux${jauges.length ? ' note' : ''}` }, o.note) : null],
+        prixDe(o),
+        actions(bouton(o.prix === null && !aUsage(o) ? 'Compléter' : 'Modifier', () => modifierOffre(o, jauges), o.prix === null && !aUsage(o) ? 'principal' : '')),
+      ];
+    }), 'Aucune offre.');
+    t.classList.add('offres');
+    return t;
+  };
+  const payante = (o) => aUsage(o) || o.prix === null || Number(o.prix) > 0;
+  const tendues = r.jauges.filter((j) => etatJauge(j, r.seuil));
+
+  return [
+    aCompleter.length ? el('p', { class: 'alerte' }, `Total incomplet : il manque ${nombre(aCompleter.length, 'prix', 'prix')} (${aCompleter.map((o) => o.nom).join(', ')}).`) : null,
+    el('div', { class: 'chiffres' },
+      bloc(euros(ceMois), 'ce mois-ci pour faire tourner ZoniGo'),
+      bloc(prevu === null ? 'Bientôt' : euros(prevu), prevu === null ? 'prévision de fin de mois, après une semaine de mesures' : 'prévus à la fin du mois, au rythme actuel'),
+      bloc(r.chauffeurs ? euros(ceMois / r.chauffeurs) : 'Aucun', r.chauffeurs ? `par chauffeur actif ce mois-ci (${r.chauffeurs})` : 'chauffeur actif ce mois-ci'),
+      bloc(claudeManque ? 'À saisir' : euros(somme(construction.map(parMois))), 'par mois pour construire l’app'),
+      bloc(euros(depuisLeDebut), 'dépensés depuis le début, tout compris')),
+    el('p', { class: 'petit doux' }, `Un paiement à l’année est réparti sur 12 mois. Un dollar compte pour ${Number(r.taux).toLocaleString('fr-FR')} € (modifiable dans Réglages).`),
+    tendues.length ? section('À surveiller') : null,
+    tendues.length ? el('div', { class: 'bloc jauges' }, tendues.map((j) => dessinerJauge({ ...j, nom: `${r.offres.find((o) => o.id === j.offre)?.nom}, ${minuscule(j.nom)}` }, r.seuil))) : null,
+    section('Offres payantes'),
+    tableOffres(app.filter(payante)),
+    section('Offres gratuites', 'Demandes comptées depuis le 15 décembre 2026. Sans jauge : aucune limite connue.'),
+    tableOffres(app.filter((o) => !payante(o))),
+    section('Pour construire l’app'),
+    tableOffres(construction),
+    section('Dépenses d’IA, 30 derniers jours'),
+    graphiqueIA(r.ia_jours),
+    tableau(['Fonction', 'Ce mois-ci', 'Utilisation', 'En moyenne'], [
+      ['veille', 'Mise à jour des événements', (f) => `${nombre(f.appels, 'page lue', 'pages lues')}, ${nombre(f.recherches, 'recherche')}`, 'par page'],
+      ['copilote', 'Conseils de ZoniGo IA', (f) => nombre(f.appels, 'conseil'), 'par conseil'],
+    ].map(([id, nom, utilise, unite]) => {
+      const f = r.ia[id] ?? { cout: 0, appels: 0, recherches: 0 };
+      return [el('span', { class: 'fort' }, nom), dollars(f.cout), utilise(f), f.appels ? `${((f.cout / f.appels) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} centime ${unite}` : ''];
+    }), ''),
+    section('Mois par mois', 'Ce qui a été payé. Les essais d’IA d’avant le 14 décembre 2026 n’ont pas été comptés.'),
+    tableau(['Mois', 'Abonnements de l’app', 'IA', 'Construire l’app', 'Total'], historique.map(([m, l]) => [
+      el('span', { class: 'fort' }, moisEnLettres(m)), euros(l.app), euros(l.ia), euros(l.construction), el('b', { class: 'fort' }, euros(l.app + l.ia + l.construction)),
+    ]), 'Aucune dépense.'),
+  ];
+}
+
+// --- Sources ----------------------------------------------------------------------------------
 
 async function pageSources() {
   const [r, sources] = await Promise.all([faire('bo_resume'), lire('sources_veille', { select: '*', order: 'nom' })]);
-  const veille = r.depenses.veille ?? { cout: 0, appels: 0, recherches: 0 };
-  const ia = r.depenses.copilote ?? { cout: 0, appels: 0 };
-  const part = Math.min(100, (veille.cout / (r.plafond || 1)) * 100);
   const enPanne = (s) => s.actif && s.echecs > 0;
   $('outils').replaceChildren(bouton('Lancer un passage', async () => { await faire('bo_lancer_veille'); dire('C’est parti : reviens voir dans 2 minutes.'); }, 'principal'));
-  const barre = el('i');
-  barre.style.width = `${part}%`;
   return [
-    section('Dépenses d’IA ce mois-ci'),
-    el('div', { class: 'bloc' },
-      el('p', {}, el('b', { class: 'fort' }, dollars(veille.cout)), ` sur ${dollars(r.plafond)} pour la mise à jour des événements`),
-      el('div', { class: 'jauge', role: 'img', 'aria-label': `${Math.round(part)} % du budget utilisé` }, barre),
-      el('p', { class: 'petit doux' }, `${nombre(veille.appels, 'page lue', 'pages lues')}, ${nombre(veille.recherches, 'recherche')}. Au plafond, tout s’arrête jusqu’au mois suivant.`),
-      el('p', {}, el('b', { class: 'fort' }, dollars(ia.cout)), ` pour ${nombre(ia.appels, 'conseil')} de ZoniGo IA`),
-      el('p', { class: 'petit doux' }, 'Calculé d’après les tarifs. La facture exacte est sur le site d’Anthropic.')),
-    section('Autres sources'),
+    section('Vols, matchs et agenda'),
     tableau(['Source', 'Mise à jour', 'État'], [
       ...(r.autres_sources ?? []).map((s) => ({ nom: s.source === 'football-data' ? 'Matchs de foot' : 'Agenda public', le: s.le, erreur: s.erreur })),
       ...(r.vols ?? []).map((v) => ({ nom: v.icao === 'LFPG' ? 'Vols de CDG' : 'Vols d’Orly', le: v.le, erreur: v.erreur, plus: v.reste === null ? null : `${nombre(v.reste, 'unité')} en réserve ce mois-ci` })),
@@ -783,7 +987,7 @@ async function pageSources() {
 
 // --- Réglages ---------------------------------------------------------------------------------------------
 
-const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques']];
+const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres']];
 const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation'];
 const protege = (r) => /^(conservation_|point_de_vigilance)/.test(r.cle) || typeof r.valeur !== 'number';
 
@@ -826,6 +1030,7 @@ const ACTIONS = {
   chauffeur_suspendu: 'Chauffeur suspendu', chauffeur_banni: 'Chauffeur banni', chauffeur_actif: 'Chauffeur réactivé',
   invitations_donnees: 'Invitation donnée', signal_retire: 'Signal retiré', source_relire: 'Page relue', source_pause: 'Page en pause',
   source_reprendre: 'Page reprise', veille_lancee: 'Passage lancé', reglage: 'Réglage changé', avis_traite: 'Feedback traité',
+  offre_modifiee: 'Offre modifiée',
   fonctionnalite_ajoutee: 'Idée ajoutée', fonctionnalite_modifiee: 'Fonctionnalité modifiée',
   avis_a_traiter: 'Feedback remis à traiter', compte_supprime_par_chauffeur: 'Compte supprimé par le chauffeur',
 };
