@@ -393,8 +393,8 @@ async function pageAujourdhui() {
 
 const ETATS = [['a_verifier', 'À vérifier'], ['publie', 'En ligne'], ['a_completer', 'Sans horaire'], ['caches', 'Cachés et annulés']];
 const AIDE_ETATS = {
-  a_verifier: 'L’horaire a été trouvé, mais pas sur une page officielle. Rien n’est affiché aux chauffeurs sans ton accord.',
-  publie: 'Visibles dans l’app au bon moment.',
+  a_verifier: 'L’horaire trouvé n’est pas assez sûr. Rien n’est affiché aux chauffeurs sans ton accord, et la recherche continue.',
+  publie: 'Visibles dans l’app au bon moment. « Heure habituelle » : celle de la salle d’ordinaire, le temps de trouver la vraie.',
   a_completer: 'L’horaire n’est pas encore annoncé ou pas trouvé. La recherche reprend toute seule.',
   caches: 'Invisibles dans l’app.',
 };
@@ -445,7 +445,7 @@ function ligneEvenement(d, lieu) {
       d.raison ? el('p', { class: 'petit alerte' }, d.raison) : null,
       d.verrouille ? 'Corrigé par toi : l’IA n’y touche plus.' : null,
       /^https:\/\//.test(d.page ?? '') ? el('p', { class: 'petit' }, el('a', { class: 'lien', href: d.page, target: '_blank', rel: 'noopener noreferrer' }, 'Page de l’horaire')) : null),
-    [el('p', {}, dates), el('p', { class: 'petit doux' }, resumeSeances(d), d.horaires === 'estime' ? ' (estimé)' : '')],
+    [el('p', {}, dates), el('p', { class: 'petit doux' }, resumeSeances(d), { estime: ' (estimé)', habituel: ' (heure habituelle)', recoupe: ' (d’après une billetterie ou un agenda)' }[d.horaires] ?? '')],
     [el('p', { class: 'petit' }, PUBLICS[d.public] ?? 'Pas encore connu'), d.visiteurs ? el('p', { class: 'petit doux' }, nombre(d.visiteurs, 'visiteur')) : null],
     actions(
       d.etat !== 'publie' && d.seances.length ? bouton('Publier', agir('publier', `« ${d.titre} » est en ligne.`), 'principal') : null,
