@@ -598,7 +598,8 @@ async function pageAvis() {
   return [
     section('Feedbacks'),
     tableau(['Message', 'Envoyé par', 'Type', ''], avis.map((a) => [
-      [el('p', {}, a.texte), a.nb_captures ? el('p', { class: 'petit doux' }, `${nombre(a.nb_captures, 'capture')}, à regarder dans l’app (Feedbacks reçus)`) : null],
+      // Le numéro sert à parler d'un feedback précis : le même dans l'app.
+      [el('p', { class: 'fort' }, `N° ${a.id}`), el('p', {}, a.texte), a.nb_captures ? el('p', { class: 'petit doux' }, `${nombre(a.nb_captures, 'capture')}, à regarder dans l’app (Feedbacks reçus)`) : null],
       nomme(a.pseudo ?? 'Compte supprimé', quand(a.cree_le), a.version),
       etiquette(TYPES_AVIS[a.type] ?? a.type, a.type === 'probleme' && !a.traite_le ? 'alerte' : undefined),
       actions(a.traite_le ? etiquette('Traité', 'ok') : null,
@@ -1050,7 +1051,7 @@ async function pageJournal() {
     ]), 'Rien pour l’instant.'),
     section('Actions d’administration'),
     tableau(['Action', 'Par', 'Quand'], actionsFaites.map((a) => [
-      nomme(ACTIONS[a.action] ?? a.action, [noms[a.cible] ?? a.cible, a.action === 'reglage' ? `${a.details.avant} devient ${a.details.apres}` : null].filter(Boolean).join(' : ')),
+      nomme(ACTIONS[a.action] ?? a.action, [noms[a.cible] ?? (['avis_traite', 'avis_a_traiter'].includes(a.action) ? `N° ${a.cible}` : a.cible), a.action === 'reglage' ? `${a.details.avant} devient ${a.details.apres}` : null].filter(Boolean).join(' : ')),
       noms[a.admin_id] ?? '', el('span', { class: 'petit doux' }, quand(a.le)),
     ]), 'Aucune action.'),
   ];
