@@ -683,8 +683,12 @@ async function pageUtilisation() {
   let passage = 0;
   const charger = async () => {
     const numero = ++passage;
-    const u = await faire('bo_utilisation', { p_jours: Number(periodeChoisie) });
-    if (numero === passage) zone.replaceChildren(...contenuUtilisation(u));
+    // Positions : envoyées aussi app fermée quand le chauffeur a permis les alertes en arrière-plan.
+    const [u, positions] = await Promise.all([
+      faire('bo_utilisation', { p_jours: Number(periodeChoisie) }),
+      lire('positions_chauffeurs', { select: 'chauffeur_id,maj_le' }),
+    ]);
+    if (numero === passage) zone.replaceChildren(...contenuUtilisation(u, new Map(positions.map((p) => [p.chauffeur_id, p.maj_le]))));
   };
   const dessinerOnglets = () => onglets.replaceChildren(filtres(PERIODES, periodeChoisie, (id) => {
     periodeChoisie = id;
@@ -702,7 +706,7 @@ async function pageUtilisation() {
   return [onglets, zone];
 }
 
-function contenuUtilisation(u) {
+function contenuUtilisation(u, positions = new Map()) {
   const bloc = (valeur, legende) => el('div', {}, el('b', {}, String(valeur)), el('span', { class: 'petit doux' }, legende));
   const plusVue = Math.max(1, ...u.pages.map((p) => p.vues));
   const barre = (vues) => {
@@ -721,9 +725,11 @@ function contenuUtilisation(u) {
       bloc(u.ouvertures ? duree(u.secondes / u.ouvertures) : '0 min', 'par ouverture, en moyenne')),
     el('p', { class: 'petit doux' }, 'Sans compter les administrateurs. Revenir dans l’app après moins de 5 minutes compte comme la même ouverture.'),
     section('Par chauffeur'),
-    tableau(['Chauffeur', 'Dernière visite', 'Ouvertures', 'Durée', 'Version'], u.chauffeurs.map((c) => [
+    el('p', { class: 'petit doux' }, '« Dernière ouverture » : l’app à l’écran. « Position reçue » : le téléphone envoie aussi sa position app fermée, si le chauffeur a activé les alertes « Même quand l’app est fermée » (jusqu’à 6 h après sa dernière ouverture).'),
+    tableau(['Chauffeur', 'Dernière ouverture', 'Position reçue', 'Ouvertures', 'Durée', 'Version'], u.chauffeurs.map((c) => [
       nomme(c.pseudo, `@${c.identifiant}${c.admin ? ', administrateur' : ''}`),
       c.maintenant ? etiquette('Dans l’app', 'ok') : c.derniere ? quand(c.derniere) : el('span', { class: 'doux' }, 'Aucune visite connue'),
+      positions.has(c.id) ? el('span', { class: 'petit' }, quand(positions.get(c.id))) : el('span', { class: 'petit doux' }, 'Aucune depuis 24 h'),
       c.ouvertures ? [el('p', {}, nombre(c.ouvertures, 'ouverture')), el('p', { class: 'petit doux' }, `sur ${nombre(c.jours, 'jour')}`)] : '',
       c.ouvertures ? duree(c.secondes) : '',
       el('span', { class: 'petit doux' }, c.version ?? ''),
