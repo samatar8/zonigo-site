@@ -530,18 +530,37 @@ function ligneEvenement(d, lieu) {
 
 // --- Lieux ---------------------------------------------------------------------------------
 
+const JOURS_COURTS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+const JOURS_LONGS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+/** « 12-19 » → « 19 déc. ». */
+const moisJour = (mmjj) => `${Number(mmjj.slice(3))} ${MOIS_COURTS[Number(mmjj.slice(0, 2)) - 1]}`;
+/**
+ * Quand un site est ouvert, en clair : un même lieu peut avoir plusieurs lignes
+ * (saison, fêtes, nocturnes) ; sans ce détail, elles se ressemblent toutes.
+ */
+function calendrier(l) {
+  const morceaux = [];
+  if (l.periodes?.length) morceaux.push(l.periodes.map((p) => `du ${moisJour(p.slice(0, 5))} au ${moisJour(p.slice(6))}`).join(' et '));
+  else if (l.mois?.length && l.mois.length < 12) morceaux.push(l.mois.map((m) => MOIS_COURTS[m - 1]).join(', '));
+  if (l.jours?.length === 6) morceaux.push(`fermé le ${JOURS_LONGS.find((_, i) => !l.jours.includes(i + 1))}`);
+  else if (l.jours?.length && l.jours.length < 6) morceaux.push(l.jours.map((j) => JOURS_COURTS[j - 1]).join(', '));
+  else if (l.jours && !l.jours.length) morceaux.push('seulement les activités autour');
+  return morceaux.join(', ');
+}
+
 const GENRES = [['site', 'Sites visités'], ['quartier', 'Quartiers'], ['salle', 'Salles et parcs d’expo']];
 let genreChoisi = 'site';
 
 async function pageLieux() {
   const [site, quartier, salle] = await Promise.all([
-    lire('sites_visites', { select: 'id,nom,type,ouvre,ferme,actif,contexte', order: 'nom', limit: '1000' }),
+    lire('sites_visites', { select: 'id,nom,type,ouvre,ferme,jours,mois,periodes,actif,contexte', order: 'nom', limit: '1000' }),
     lire('zones_habituelles', { select: 'id,nom,moments,actif,contexte', order: 'nom', limit: '1000' }),
     lire('salles_evenements', { select: 'id,nom,places,actif,transports', order: 'nom', limit: '1000' }),
   ]);
   const tous = { site, quartier, salle };
   const detail = {
-    site: (l) => [l.ouvre ? `${l.ouvre.slice(0, 5)} à ${l.ferme?.slice(0, 5)}` : null, l.contexte],
+    site: (l) => [[l.ouvre ? `${l.ouvre.slice(0, 5)} à ${l.ferme?.slice(0, 5)}` : null, calendrier(l)].filter(Boolean).join(', '), l.contexte],
     quartier: (l) => [l.contexte],
     salle: (l) => [l.places ? nombre(l.places, 'place') : null, l.transports ? `Transports : ${l.transports}` : null],
   };
@@ -987,20 +1006,60 @@ async function pageCouts() {
 
 // --- Sources ----------------------------------------------------------------------------------
 
+/** Services appelés par les fonctions serveur (`usages_services.service`) → nom lisible et rôle. */
+const SERVICES = {
+  sncf: ['Trains (SNCF)', 'Arrivées dans les grandes gares et à Melun'],
+  prim: ['Incidents de transport (PRIM)', 'RER, Transilien et métro'],
+  idfm: ['Gares et tracés des lignes (IDFM)', 'Position des gares, tronçons en panne'],
+  meteofrance: ['Pluie (Météo-France)', 'Pluie en cours et dans l’heure'],
+  apple_maps: ['Temps de trajet (Apple)', 'Minutes « avec le trafic »'],
+  geopf: ['Adresses (IGN)', 'Placer les événements et les manifestations sur la carte'],
+};
+
+/** Rythme de lecture d'une page surveillée, d'après `frequence_h`. */
+const rythme = (h) => (h <= 24 ? 'Chaque nuit' : h <= 168 ? `Tous les ${Math.round(h / 24)} jours` : `Toutes les ${Math.round(h / 168)} semaines`);
+
 async function pageSources() {
-  const [r, sources] = await Promise.all([faire('bo_resume'), lire('sources_veille', { select: '*', order: 'nom' })]);
+  const depuis = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
+  const [r, sources, usages] = await Promise.all([
+    faire('bo_resume'),
+    lire('sources_veille', { select: '*', order: 'nom' }),
+    lire('usages_services', { select: 'service,jour,nombre,refus,minute', jour: `gte.${depuis}`, order: 'jour.desc' }),
+  ]);
   const enPanne = (s) => s.actif && s.echecs > 0;
+  // Un total par service sur 7 jours, avec le dernier appel et celui d'aujourd'hui.
+  const parService = new Map(Object.keys(SERVICES).map((id) => [id, { id, aujourdhui: 0, refus: 0, dernier: null }]));
+  for (const u of usages) {
+    // Appels au serveur : jauge de Supabase. Matchs et agenda : dans le tableau suivant.
+    if (['fonctions', 'football', 'openagenda'].includes(u.service)) continue;
+    const s = parService.get(u.service) ?? { id: u.service, aujourdhui: 0, refus: 0, dernier: null };
+    if (u.jour === aujourdhui()) s.aujourdhui += u.nombre;
+    s.refus += u.refus;
+    if (u.minute && (!s.dernier || u.minute > s.dernier)) s.dernier = u.minute;
+    parService.set(u.service, s);
+  }
+  const etatService = (s) => {
+    if (!s.dernier) return etiquette('Aucune demande en 7 jours', 'alerte');
+    if (s.refus > 0) return [etiquette('Des refus', 'alerte'), el('p', { class: 'petit doux' }, `${nombre(s.refus, 'demande refusée', 'demandes refusées')} en 7 jours`)];
+    return etiquette('Marche', 'ok');
+  };
   $('outils').replaceChildren(bouton('Lancer un passage', async () => { await faire('bo_lancer_veille'); dire('C’est parti : reviens voir dans 2 minutes.'); }, 'principal'));
   return [
-    section('Vols, matchs et agenda'),
+    section('Données en direct', 'Demandées par le serveur quand un chauffeur ouvre l’app. Comptées depuis le 15 décembre 2026.'),
+    tableau(['Source', 'Dernière demande', 'État'], [...parService.values()].map((s) => [
+      nomme(SERVICES[s.id]?.[0] ?? s.id, SERVICES[s.id]?.[1]),
+      [el('p', { class: 'petit' }, quand(s.dernier)), el('p', { class: 'petit doux' }, `${nombre(s.aujourdhui, 'demande')} aujourd’hui`)],
+      etatService(s),
+    ]), 'Aucune source.'),
+    section('Vols, matchs et agenda', 'Téléchargés de temps en temps et gardés pour tous les chauffeurs.'),
     tableau(['Source', 'Mise à jour', 'État'], [
       ...(r.autres_sources ?? []).map((s) => ({ nom: s.source === 'football-data' ? 'Matchs de foot' : 'Agenda public', le: s.le, erreur: s.erreur })),
       ...(r.vols ?? []).map((v) => ({ nom: v.icao === 'LFPG' ? 'Vols de CDG' : 'Vols d’Orly', le: v.le, erreur: v.erreur, plus: v.reste === null ? null : `${nombre(v.reste, 'unité')} en réserve ce mois-ci` })),
     ].map((s) => [nomme(s.nom, s.plus), quand(s.le), s.erreur ? [etiquette('En panne', 'erreur'), el('p', { class: 'petit doux' }, s.erreur)] : etiquette('Marche', 'ok')]), 'Aucune source.'),
-    section(`Pages surveillées (${sources.length})`, `Lues chaque nuit, toutes seules. Dernier passage : ${quand(r.veille_lue_le)}.`),
+    section(`Pages surveillées (${sources.length})`, `Lues la nuit, toutes seules. Dernier passage : ${quand(r.veille_lue_le)}.`),
     tableau(['Page', 'Lue', 'État', ''], sources.sort((a, b) => enPanne(b) - enPanne(a)).map((s) => [
       nomme(s.nom, s.adresse ? el('p', { class: 'petit' }, el('a', { class: 'lien', href: s.adresse, target: '_blank', rel: 'noopener noreferrer' }, 'Voir la page')) : null, s.derniere_erreur ? el('p', { class: 'petit erreur' }, s.derniere_erreur) : null),
-      [el('p', { class: 'petit' }, quand(s.lu_le)), s.nb_evenements === null ? null : el('p', { class: 'petit doux' }, nombre(s.nb_evenements, 'événement'))],
+      [el('p', { class: 'petit' }, quand(s.lu_le)), el('p', { class: 'petit doux' }, rythme(s.frequence_h)), s.nb_evenements === null ? null : el('p', { class: 'petit doux' }, nombre(s.nb_evenements, 'événement'))],
       !s.actif ? etiquette('En pause', 'alerte') : s.echecs >= 10 ? etiquette('Abandonnée', 'erreur') : s.echecs > 0 ? etiquette('En panne', 'erreur') : etiquette('Marche', 'ok'),
       actions(
         bouton('Relire', async () => { await faire('bo_source', { p_id: s.id, p_action: 'relire' }); dire('Lecture lancée : reviens voir dans 2 minutes.'); }),
@@ -1011,7 +1070,7 @@ async function pageSources() {
 
 // --- Réglages ---------------------------------------------------------------------------------------------
 
-const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres']];
+const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres']];
 const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation'];
 const protege = (r) => /^(conservation_|point_de_vigilance)/.test(r.cle) || typeof r.valeur !== 'number';
 
