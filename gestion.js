@@ -425,7 +425,30 @@ async function pageEvenements() {
   };
   recherche.addEventListener('input', dessiner);
   dessiner();
-  return [el('div', { class: 'barre' }, onglets, recherche), zone];
+  return [el('div', { class: 'barre' }, onglets, recherche), zone, ...(await blocManifestations())];
+}
+
+// Grosses manifestations (E18) : zones à éviter, trouvées par la veille (presse et RadarManif).
+const ETATS_MANIF = { publie: 'En ligne', a_verifier: 'À vérifier', masque: 'Cachée' };
+async function blocManifestations() {
+  const manifs = await lire('manifestations', { select: '*', jour: `gte.${aujourdhui()}`, order: 'debut', limit: '200' });
+  const heureParis = (iso) => iso ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }) : null;
+  const agir = (m, etat, texte) => async () => { await faire('bo_manifestation', { p_id: m.id, p_etat: etat }); dire(texte); await ouvrir('evenements'); };
+  return [
+    el('h2', {}, 'Manifestations à éviter'),
+    el('p', { class: 'doux' }, 'Grosses manifs des 14 prochains jours, trouvées chaque nuit dans la presse et chez RadarManif. Les chauffeurs voient celles « En ligne », et ZoniGo IA n’envoie personne dans leur secteur. Une manif que tu publies ou caches n’est plus touchée par l’IA.'),
+    tableau(['Manifestation', 'Quand', 'État', ''], manifs.map((m) => [
+      nomme(m.titre, m.arrivee && m.arrivee !== m.depart ? `De ${m.depart} à ${m.arrivee}` : m.depart,
+        m.raison ? el('p', { class: 'petit alerte' }, m.raison) : null,
+        m.source === 'radarmanif' ? 'Source : RadarManif' : 'Source : presse',
+        /^https:\/\//.test(m.page ?? '') ? el('p', { class: 'petit' }, el('a', { class: 'lien', href: m.page, target: '_blank', rel: 'noopener noreferrer' }, 'Article')) : null),
+      [el('p', {}, jour(m.jour)), el('p', { class: 'petit doux' }, `${heureParis(m.debut)}${m.fin ? ` à ${heureParis(m.fin)}` : ' (fin estimée)'}`)],
+      el('p', { class: 'petit' }, ETATS_MANIF[m.etat] ?? m.etat),
+      actions(
+        m.etat !== 'publie' && m.depart_lat && m.arrivee_lat ? bouton('Publier', agir(m, 'publie', `« ${m.titre} » est en ligne.`), 'principal') : null,
+        m.etat !== 'masque' ? bouton('Cacher', agir(m, 'masque', `« ${m.titre} » est cachée.`), 'discret') : null),
+    ]), 'Aucune grosse manif annoncée pour l’instant.'),
+  ];
 }
 const simple = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
@@ -1032,6 +1055,7 @@ const ACTIONS = {
   invitations_donnees: 'Invitation donnée', signal_retire: 'Signal retiré', source_relire: 'Page relue', source_pause: 'Page en pause',
   source_reprendre: 'Page reprise', veille_lancee: 'Passage lancé', reglage: 'Réglage changé', avis_traite: 'Feedback traité',
   offre_modifiee: 'Offre modifiée',
+  manifestation_publie: 'Manifestation publiée', manifestation_masque: 'Manifestation cachée', manifestation_a_verifier: 'Manifestation remise à vérifier',
   fonctionnalite_ajoutee: 'Idée ajoutée', fonctionnalite_modifiee: 'Fonctionnalité modifiée',
   avis_a_traiter: 'Feedback remis à traiter', compte_supprime_par_chauffeur: 'Compte supprimé par le chauffeur',
 };
