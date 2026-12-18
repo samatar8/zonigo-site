@@ -19,57 +19,42 @@
   .essentiel h2 { margin-top:0; }
   ul { padding-left:1.25rem; } li { margin:.4rem 0; }
   a { color:var(--accent); overflow-wrap:anywhere; }
-  .tableau { overflow-x:auto; }
-  table { border-collapse:collapse; width:100%; }
-  th, td { text-align:left; vertical-align:top; padding:.7rem .9rem .7rem 0; border-bottom:1px solid var(--bord); }
-  td:first-child { font-weight:600; }
-  /* Téléphone : chaque ligne devient un petit bloc, rien n'est coupé à droite. */
-  @media (max-width: 34rem) {
-    thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-    table, tbody, tr, td { display:block; }
-    tr { padding:.8rem 0; border-bottom:1px solid var(--bord); }
-    td { border:0; padding:.1rem 0; }
-    td:nth-child(3) { color:var(--doux); }
-  }
 </style>
 </head>
 <body>
 <main>
 <p class="marque">ZoniGo</p>
 <h1>Mentions légales</h1>
-<p class="doux">Version du 17 décembre 2026</p>
+<p class="doux">Version du 18 décembre 2026</p>
 
 <h2>Éditeur</h2>
-<p>L’app et le site ZoniGo sont édités par Samatar Bock, qui est aussi responsable de la publication.</p>
+<!-- Édité à titre non professionnel (LCEN, article 6-III-2) : l'identité de l'éditeur est connue de l'hébergeur.
+     Choix de Sam (18/12/2026). À remettre dès que ZoniGo devient une activité professionnelle (payante, société). -->
+<p>L’app et le site ZoniGo sont édités à titre non professionnel. Comme le permet la loi pour la confiance dans l’économie numérique (article 6-III-2), l’identité de l’éditeur est tenue à disposition par l’hébergeur ci-dessous.</p>
 <p>Contact : <a href="mailto:contact@zonigo.fr">contact@zonigo.fr</a>. L’adresse postale est communiquée sur demande.</p>
 
 <h2>Hébergement du site</h2>
 <p>GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis. <a href="https://support.github.com">support.github.com</a></p>
 
-<h2>Origine des données</h2>
-<p>ZoniGo s’appuie sur les données ci-dessous. Elles sont triées et combinées par ZoniGo, qui en tire ses propres estimations. Les données en direct sont mises à jour en continu.</p>
-<div class="tableau">
-<table>
-<thead><tr><th>Information</th><th>Origine</th><th>Licence</th></tr></thead>
-<tbody>
-<tr><td>Trains</td><td>SNCF, via <a href="https://transport.data.gouv.fr/datasets/horaires-sncf">transport.data.gouv.fr</a></td><td><a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a></td></tr>
-<tr><td>Perturbations RER, Transilien et métro</td><td><a href="https://prim.iledefrance-mobilites.fr">Île-de-France Mobilités (PRIM)</a></td><td>Licence Mobilité</td></tr>
-<tr><td>Position des gares, tracé des lignes, quartiers de bureaux</td><td><a href="https://data.iledefrance-mobilites.fr">Île-de-France Mobilités</a></td><td><a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></td></tr>
-<tr><td>Pluie</td><td><a href="https://meteofrance.fr">Météo-France</a></td><td><a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></td></tr>
-<tr><td>Autres infos météo</td><td><a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a></td><td><a href="https://creativecommons.org/licenses/by/4.0/deed.fr">CC BY 4.0</a></td></tr>
-<tr><td>Concerts, spectacles et salons</td><td><a href="https://openagenda.com">OpenAgenda</a></td><td><a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></td></tr>
-<tr><td>Matchs</td><td>Football data provided by the <a href="https://www.football-data.org">Football-Data.org</a> API</td><td>Conditions de Football-Data.org</td></tr>
-<tr><td>Quartiers d’habitation</td><td>INSEE, revenus par quartier (2014), via <a href="https://public.opendatasoft.com">public.opendatasoft.com</a></td><td><a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></td></tr>
-<tr><td>Quartiers d’hôtels</td><td>Hôtels classés (2017), via <a href="https://data.iledefrance.fr">data.iledefrance.fr</a></td><td>Non précisée par la source</td></tr>
-<tr><td>Monuments, musées et lieux visités</td><td>Région Île-de-France et ministère de la Culture, via <a href="https://data.iledefrance.fr">data.iledefrance.fr</a> ; <a href="https://pro.visitparisregion.com">Visit Paris Region</a> et Paris je t’aime (fréquentation)</td><td><a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a> pour data.iledefrance.fr</td></tr>
-<tr><td>Fréquentation des gares</td><td>SNCF Gares &amp; Connexions, via <a href="https://ressources.data.sncf.com/explore/dataset/frequentation-gares/">ressources.data.sncf.com</a></td><td><a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a></td></tr>
-<tr><td>Cliniques et hôpitaux</td><td>Ministère de la Santé, fichier FINESS, via <a href="https://www.data.gouv.fr/fr/datasets/finess-extraction-du-fichier-des-etablissements/">data.gouv.fr</a></td><td><a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></td></tr>
-<tr><td>Salons à Paris</td><td>Préfecture de la région d’Île-de-France, préfecture de Paris, liste des <a href="https://www.prefectures-regions.gouv.fr/ile-de-france/Region-et-institutions/Demarches-administratives/Entreprises-Salaries/Foires-et-Salons-a-Paris">salons déclarés</a></td><td><a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></td></tr>
-<tr><td>Manifestations</td><td>Données <a href="https://radarmanif.fr">RadarManif</a>, d’après les annonces publiées par leurs organisateurs sur des agendas publics (Démosphère, Mobilizon, Paris-luttes.info…) ; articles de presse publics</td><td>Réutilisation non commerciale avec mention de la source</td></tr>
-<tr><td>Quartiers de sortie</td><td><a href="https://www.openstreetmap.org/copyright">© les contributeurs d’OpenStreetMap</a></td><td><a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a></td></tr>
-</tbody>
-</table>
-</div>
+<h2>Crédits des données</h2>
+<!-- Seulement les crédits exigés par les licences, sans dire à quoi sert chaque source (choix de Sam, 18/12/2026).
+     Toute nouvelle source s'ajoute à cette liste. -->
+<p>ZoniGo combine des données publiques et en tire ses propres estimations. Elles sont réutilisées sous ces licences&nbsp;:</p>
+<ul>
+<li>SNCF et SNCF Gares &amp; Connexions, via <a href="https://transport.data.gouv.fr">transport.data.gouv.fr</a> et <a href="https://ressources.data.sncf.com">ressources.data.sncf.com</a> : <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a></li>
+<li><a href="https://prim.iledefrance-mobilites.fr">Île-de-France Mobilités</a> : Licence Mobilités et <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></li>
+<li><a href="https://meteofrance.fr">Météo-France</a> : <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></li>
+<li><a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a> : <a href="https://creativecommons.org/licenses/by/4.0/deed.fr">CC BY 4.0</a></li>
+<li><a href="https://openagenda.com">OpenAgenda</a> : <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></li>
+<li>Football data provided by the <a href="https://www.football-data.org">Football-Data.org</a> API</li>
+<li>INSEE, via <a href="https://public.opendatasoft.com">public.opendatasoft.com</a> : <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></li>
+<li>Région Île-de-France et ministère de la Culture, via <a href="https://data.iledefrance.fr">data.iledefrance.fr</a> : <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></li>
+<li><a href="https://pro.visitparisregion.com">Visit Paris Region</a> et Paris je t’aime</li>
+<li>Ministère de la Santé, via <a href="https://www.data.gouv.fr">data.gouv.fr</a> : <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></li>
+<li>Préfecture de la région d’Île-de-France et préfecture de Paris : <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></li>
+<li>Données <a href="https://radarmanif.fr">RadarManif</a> : réutilisation avec mention de la source</li>
+<li><a href="https://www.openstreetmap.org/copyright">© les contributeurs d’OpenStreetMap</a> : <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a></li>
+</ul>
 <p>Ces organismes ne sont pas partenaires de ZoniGo et ne sont pas responsables de ce que l’app affiche.</p>
 
 <h2>Fiabilité</h2>
