@@ -14,7 +14,9 @@
     haut();
     probleme();
     visite();
+    reseau();
     surveille();
+    questions();
     flou();
     arrivee();
     reflets();
@@ -23,19 +25,21 @@
     return function () { document.documentElement.classList.remove('anime'); };
   });
 
-  // ---------- Haut de page : le plan de Paris se dessine, le titre monte lettre par lettre ----------
+  // ---------- Haut de page : le plan de Paris se dessine, le titre monte mot par mot ----------
   function haut() {
-    var titre = SplitText.create('#titre', { type: 'words,chars', mask: 'words' });
+    var titre = SplitText.create('#titre', { type: 'words', mask: 'words' }); // mot par mot : découper en lettres casse l'espacement des virgules et des points
     var tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
     tl.from('.plan .rue', { drawSVG: '0%', duration: 1.6, ease: 'power2.inOut' }, 0)
       .from('.plan .seine', { drawSVG: '0%', duration: 1.8, ease: 'power2.inOut' }, 0.2)
       .from('.entete', { y: -20, autoAlpha: 0, duration: 0.6 }, 0.1)
-      .from(titre.chars, { yPercent: 110, duration: 0.7, stagger: 0.035 }, 0.2)
-      .from('.chapo', { y: 24, autoAlpha: 0, duration: 0.7 }, 0.6)
+      .from(titre.words, { yPercent: 110, duration: 0.8, stagger: 0.09 }, 0.2)
       .from('#installer .bouton', { scale: 0.6, autoAlpha: 0, duration: 0.8, ease: 'back.out(2.2)' }, 0.8)
-      .from('#deroule h2, #deroule li', { x: -24, autoAlpha: 0, duration: 0.6, stagger: 0.12 }, 1)
+      .from('.haut .test', { y: 14, autoAlpha: 0, duration: 0.6 }, 1.05)
+      .from('.hero-tel', { y: 120, rotate: 14, autoAlpha: 0, duration: 1.2, ease: 'power3.out' }, 0.5)
       .from('.decouvrir', { autoAlpha: 0, duration: 0.6 }, 1.4);
 
+    // Sur ordinateur, le téléphone du haut flotte doucement
+    gsap.to('.hero-tel', { y: -14, duration: 2.6, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: 1.7 });
     // Les deux zones « respirent » sur le plan, comme sur la carte de l'app
     gsap.to('.plan .halo', { scale: 2.4, opacity: 0, transformOrigin: '50% 50%', duration: 2.4, ease: 'sine.out', repeat: -1, stagger: 1.2 });
     // La flèche « Découvre l'app » fait signe de descendre
@@ -120,12 +124,12 @@
 
     var tl = gsap.timeline({
       defaults: { ease: 'power2.inOut' },
-      scrollTrigger: { trigger: '.scene', start: 'top top', end: '+=' + (n * 85) + '%', pin: true, scrub: 0.7, anticipatePin: 1 },
+      scrollTrigger: { trigger: '.scene', start: 'top top', end: '+=' + (n * 110) + '%', pin: true, scrub: 0.7, anticipatePin: 1 },
       onUpdate: majArrets
     });
     var moments = [0.38]; // moment où chaque arrêt s'allume dans le déroulé
-    tl.to('.route-faite', { drawSVG: '0% ' + (50 / n) + '%', duration: 0.4 }, 0)
-      .to({}, { duration: 0.6 });
+    tl.to('.route-faite', { drawSVG: '0% ' + (50 / n) + '%', duration: 0.4 }, 0);
+    tl.to({}, { duration: 0.05 }, 1.35);
 
     for (var k = 1; k < n; k++) {
       var p = appuis[k - 1];
@@ -141,8 +145,7 @@
         .to(textes[k], { autoAlpha: 1, y: 0, duration: 0.4 }, t + 0.55)
         .to('.route-faite', { drawSVG: '0% ' + ((k + 0.5) * 100 / n) + '%', duration: 0.6 }, t + 0.3);
       moments.push(t + 0.88);
-      tl
-        .to({}, { duration: 0.7 });
+      tl.to({}, { duration: 0.05 }, t + 2.25); // temps de lecture avant l'appui suivant
     }
     tl.to('.route-faite', { drawSVG: '0% 100%', duration: 0.4 });
 
@@ -151,6 +154,26 @@
       var maintenant = tl.time();
       arrets.forEach(function (a, i) { a.classList.toggle('allume', maintenant >= moments[i]); });
     }
+  }
+
+  // ---------- Effet de réseau : les chauffeurs apparaissent, un signal pulse, les votes arrivent ----------
+  function reseau() {
+    var tl = gsap.timeline({ scrollTrigger: { trigger: '.reseau', start: 'top 75%', end: 'center 40%', scrub: true } });
+    tl.from('.reseau .chauffeurs circle', { scale: 0, transformOrigin: '50% 50%', stagger: 0.08, ease: 'back.out(3)' }, 0)
+      .from('.reseau .signal', { scale: 0, transformOrigin: '190px 120px', ease: 'back.out(2)' }, 0.5)
+      .from('.reseau .votes path', { drawSVG: '0%', stagger: 0.15 }, 0.8);
+    gsap.fromTo('.reseau .onde', { scale: 0.3, opacity: 0.9 }, { scale: 2, opacity: 0, transformOrigin: '50% 50%', duration: 1.8, ease: 'sine.out', repeat: -1 });
+    gsap.from('.reseau h2, .reseau p', { y: 30, autoAlpha: 0, stagger: 0.12, duration: 0.8, ease: 'power3.out', scrollTrigger: { trigger: '.reseau', start: 'top 75%' } });
+  }
+
+  // ---------- Questions : elles arrivent une à une, et la réponse se déplie quand on l'ouvre ----------
+  function questions() {
+    gsap.from('.faq h2, .faq details', { y: 30, autoAlpha: 0, stagger: 0.07, duration: 0.6, ease: 'power3.out', scrollTrigger: { trigger: '.faq', start: 'top 80%' } });
+    document.querySelectorAll('.faq details').forEach(function (d) {
+      d.addEventListener('toggle', function () {
+        if (d.open) gsap.from(d.querySelector('p'), { height: 0, autoAlpha: 0, y: -8, duration: 0.35, ease: 'power2.out', clearProps: 'height' });
+      });
+    });
   }
 
   // ---------- Les pastilles de ce que l'app surveille arrivent une à une ----------
@@ -181,7 +204,9 @@
     var tl = gsap.timeline({ scrollTrigger: { trigger: '.arrivee h2', start: 'top 80%' } });
     tl.from('.arrivee h2', { y: 30, autoAlpha: 0, duration: 0.7, ease: 'power3.out' })
       .from('.arrivee .bouton', { scale: 0.5, autoAlpha: 0, duration: 0.9, ease: 'elastic.out(1, 0.5)' }, '-=0.3')
-      .from('.arrivee .petit', { autoAlpha: 0, duration: 0.5 }, '-=0.5');
+      .from('.arrivee .test', { autoAlpha: 0, duration: 0.5 }, '-=0.5');
+    // Les étapes d'installation, une à une
+    gsap.from('#deroule h2, #deroule li', { x: -24, autoAlpha: 0, duration: 0.6, stagger: 0.12, ease: 'power3.out', scrollTrigger: { trigger: '#deroule', start: 'top 80%' } });
   }
 
   // ---------- Un reflet passe sur les boutons jaunes de temps en temps ----------

@@ -100,22 +100,24 @@ footer { max-width:70.5rem; margin:0 auto; padding:2rem 1.25rem 3rem; border-top
 
 /* Version animée : le téléphone reste à l'écran, les textes se remplacent */
 html.anime .titre-visite { position:relative; z-index:2; }
-html.anime .scene { height:100vh; height:100svh; display:grid; grid-template-rows:1fr auto; align-items:center; justify-items:center; padding:3.5rem 0 1.2rem 2.2rem; }
+html.anime .scene { height:100vh; height:100svh; display:grid; grid-template-rows:1fr auto; align-items:center; justify-items:center; padding:1rem 0 .8rem 1.9rem; }
 html.anime .capture { display:none; }
-html.anime .route { display:block; position:absolute; left:.2rem; top:3.5rem; bottom:1.5rem; width:1.25rem; height:calc(100% - 5rem); overflow:visible; }
+html.anime .route { display:block; position:absolute; left:.1rem; top:1rem; width:1.25rem; height:calc(100% - 2rem); overflow:visible; }
 .route line { stroke-width:3; }
 .route-fond { stroke:var(--trait); stroke-dasharray:6 7; }
 .route-faite { stroke:var(--jaune); }
 .arret-route { position:absolute; left:.25rem; width:1.15rem; height:1.15rem; border-radius:50%; background:var(--nuit); border:3px solid var(--trait); transform:translateY(-50%); }
 .arret-route.allume { background:var(--jaune); border-color:var(--jaune); box-shadow:0 0 0 7px rgba(255,196,84,.18); }
-html.anime .telephone { display:block; position:relative; height:min(58svh, 36rem); aspect-ratio:590/1278; border-radius:2.2rem; padding:7px; background:linear-gradient(160deg,#3A4680,#141A33 45%,#252E5C); box-shadow:0 30px 80px -20px rgba(130,160,255,.35), 0 0 0 1px #3A4680; perspective:900px; }
+html.anime .telephone { display:block; position:relative; height:min(calc(100svh - 11.5rem), 46rem); aspect-ratio:590/1278; border-radius:2.2rem; padding:7px; background:linear-gradient(160deg,#3A4680,#141A33 45%,#252E5C); box-shadow:0 30px 80px -20px rgba(130,160,255,.35), 0 0 0 1px #3A4680; perspective:900px; }
 .ecran { position:relative; width:100%; height:100%; border-radius:1.8rem; overflow:hidden; background:#000; }
+.contenu { position:absolute; inset:0; }
 .ecran img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 /* L'« appui » : un rond blanc qui grossit et s'efface, comme un doigt */
 .appui { position:absolute; width:16%; aspect-ratio:1; border-radius:50%; background:rgba(255,255,255,.42); border:2px solid rgba(255,255,255,.95); transform:translate(-50%,-50%) scale(0); opacity:0; pointer-events:none; }
-html.anime .etapes { display:block; position:relative; width:100%; max-width:30rem; min-height:9.5rem; margin-top:1.2rem; }
+html.anime .etapes { display:block; position:relative; width:100%; max-width:30rem; min-height:8rem; margin-top:.8rem; }
 html.anime .etapes li { display:block; position:absolute; inset:0 0 auto 0; }
-html.anime .etapes h3 { font-size:1.5rem; }
+html.anime .etapes h3 { font-size:1.3rem; }
+html.anime .etapes p { font-size:.98rem; line-height:1.45; margin-top:.25rem; }
 @media (min-width:52rem) {
   html.anime .scene { grid-template-rows:auto; grid-template-columns:1fr auto; column-gap:4rem; padding-left:3rem; }
   html.anime .telephone { height:min(78svh, 44rem); grid-column:2; grid-row:1; }
@@ -145,10 +147,74 @@ html.anime .etapes h3 { font-size:1.5rem; }
 .arrivee { max-width:68rem; margin:0 auto; padding:1rem 1.25rem 5rem; text-align:center; }
 .arrivee h2 { max-width:20ch; margin:0 auto 1.6rem; }
 .arrivee .actions { justify-content:center; }
-.arrivee .petit { margin-top:.9rem; }
 .route-fin { display:block; width:8rem; height:6rem; margin:0 auto 1rem; overflow:visible; }
 .route-fin path { fill:none; stroke:var(--jaune); stroke-width:3; stroke-dasharray:7 7; }
 
 /* Bouton : léger reflet qui passe (seulement avec animations) */
 .bouton { position:relative; overflow:hidden; }
 .reflet { position:absolute; inset:0; background:linear-gradient(100deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); transform:translateX(-120%); pointer-events:none; }
+
+/* La police laisse un grand blanc avant la virgule et le point en très gros : on le resserre */
+.ponct { margin-left:-.1em; }
+
+
+/* ---------- Retouches du 18/12/2026 (soir) ---------- */
+/* Mention « en phase de test » sous les boutons */
+.test { color:var(--doux); font-size:.98rem; margin:.9rem 0 0; }
+.badge-test { display:inline-block; margin-right:.35rem; padding:.1rem .55rem; border-radius:.5rem; background:#2A2414; border:1px solid var(--jaune); color:var(--jaune); font-weight:700; font-size:.85rem; }
+
+/* Téléphone à côté du titre, sur ordinateur seulement */
+.hero-tel { display:none; }
+@media (min-width:52rem) {
+  .hero-tel { display:block; justify-self:center; height:min(70vh, 38rem); aspect-ratio:590/1278; border-radius:2.2rem; padding:7px; background:linear-gradient(160deg,#3A4680,#141A33 45%,#252E5C); box-shadow:0 30px 80px -20px rgba(130,160,255,.35), 0 0 0 1px #3A4680; transform:rotate(4deg); }
+  .hero-tel img { width:100%; height:100%; object-fit:cover; border-radius:1.8rem; display:block; }
+}
+
+/* Chaque chauffeur rend la carte plus juste */
+.reseau { max-width:68rem; margin:0 auto; padding:5rem 1.25rem 2rem; display:grid; gap:2rem; align-items:center; }
+.reseau p { color:var(--doux); max-width:30rem; margin:0 0 .8rem; }
+.reseau-dessin { width:min(20rem, 85vw); justify-self:center; }
+.reseau-dessin svg { width:100%; display:block; border-radius:1.4rem; background:#0D1328; border:1px solid var(--trait); }
+@media (min-width:52rem) { .reseau { grid-template-columns:1fr auto; gap:4rem; } }
+
+/* Questions fréquentes : s'ouvrent d'un appui */
+.faq { max-width:46rem; margin:0 auto; padding:4rem 1.25rem 3rem; }
+.faq details { border-bottom:1px solid var(--trait); }
+.faq summary { list-style:none; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:1rem; min-height:3.6rem; padding:.6rem 0; font-weight:700; font-size:1.1rem; }
+.faq summary::-webkit-details-marker { display:none; }
+.faq summary::after { content:"+"; flex:none; width:1.8rem; height:1.8rem; border-radius:50%; display:grid; place-items:center; border:2px solid var(--bleu); color:var(--bleu); font-weight:800; transition:transform .3s ease; }
+.faq details[open] summary::after { transform:rotate(45deg); }
+.faq details p { color:var(--doux); margin:0 0 1.1rem; max-width:38rem; }
+@media (prefers-reduced-motion:reduce) { .faq summary::after { transition:none; } }
+
+/* Étapes d'installation, à la fin, sous le second bouton */
+.arrivee #deroule { max-width:34rem; margin:3.5rem auto 0; text-align:left; }
+.arrivee .test { margin-top:1rem; }
+
+/* ---------- Haut de page équilibré (18/12/2026, demande de Sam) ----------
+   Seulement la phrase, le bouton et la mention de test, au centre de l'écran ;
+   sur iPhone, la carte de l'app dépasse en bas pour donner envie de descendre. */
+.haut { min-height:100vh; min-height:100svh; display:flex; flex-direction:column; padding-bottom:0; }
+.hero { flex:1; margin-top:0; align-content:center; text-align:center; justify-items:center; }
+.hero > div:first-child { display:flex; flex-direction:column; align-items:center; }
+h1#titre { font-size:clamp(3rem, 13vw, 5.6rem); max-width:11ch; }
+.hero .actions { justify-content:center; margin-top:2rem; }
+.hero .test { margin-top:1rem; }
+@media (max-width:51.99rem) {
+  .hero { padding-top:2.5rem; }
+  .hero-tel { display:block; height:min(44svh, 24rem); aspect-ratio:590/1278; margin:2.4rem auto -9svh; border-radius:1.8rem; padding:6px; background:linear-gradient(160deg,#3A4680,#141A33 45%,#252E5C); box-shadow:0 30px 80px -20px rgba(130,160,255,.4), 0 0 0 1px #3A4680; transform:rotate(-4deg); }
+  .hero-tel img { width:100%; height:100%; object-fit:cover; border-radius:1.45rem; display:block; }
+  .decouvrir { display:none; }
+}
+@media (min-width:52rem) {
+  .hero { text-align:left; justify-items:stretch; grid-template-columns:1.2fr 1fr; }
+  .hero > div:first-child { align-items:flex-start; }
+  .hero .actions { justify-content:flex-start; }
+  .decouvrir { margin-bottom:1.5rem; }
+}
+.haut > .entete, .haut > .encadre { width:100%; }
+@media (max-width:51.99rem) {
+  .hero .test { display:flex; flex-direction:column; align-items:center; gap:.45rem; }
+  .hero-tel { height:min(54svh, 28rem); margin-bottom:-14svh; }
+}
+@media (max-width:51.99rem) { .entete { justify-content:center; } }

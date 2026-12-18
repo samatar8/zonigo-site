@@ -44,18 +44,12 @@
 
   <div class="hero">
     <div>
-      <h1 id="titre">Installe ZoniGo.</h1>
-      <p class="chapo">L’app des chauffeurs VTC et taxis d’Île-de-France. Gratuite, sur iPhone.</p>
+      <h1 id="titre">La bonne zone<span class="ponct">,</span> au bon moment<span class="ponct">.</span></h1>
       <div class="actions" id="installer"><a class="bouton lien-test" id="lien-test" href="#">Installer ZoniGo</a></div>
+      <p class="test"><span class="badge-test">En phase de test</span> Gratuite pendant toute cette période.</p>
     </div>
-    <div id="deroule">
-      <h2 id="t-etapes">Ce qui va se passer</h2>
-      <ol class="trajet" aria-labelledby="t-etapes">
-        <li><span class="arret" aria-hidden="true">1</span><h3>Apple t’ouvre la page de ZoniGo</h3><p>Elle est en anglais, c’est normal. Si tu n’as pas TestFlight, l’app gratuite d’Apple pour les versions de test, touche d’abord «&nbsp;View in App Store&nbsp;» pour l’installer.</p></li>
-        <li><span class="arret" aria-hidden="true">2</span><h3>Installe ZoniGo dans TestFlight</h3><p>Reviens sur la page d’Apple et touche «&nbsp;View in TestFlight&nbsp;», puis «&nbsp;Accepter&nbsp;» et «&nbsp;Installer&nbsp;».</p></li>
-        <li><span class="arret" aria-hidden="true">3</span><h3>Ouvre ZoniGo</h3><p>Crée ton compte avec ton e-mail et ton pseudo, c’est tout.</p></li>
-      </ol>
-    </div>
+    <!-- Sur ordinateur seulement : la carte de l'app à côté du titre -->
+    <div class="hero-tel" aria-hidden="true"><img src="/media/app/carte.webp" alt="" width="590" height="1278"></div>
   </div>
   <a class="decouvrir" href="#probleme">Découvre l’app<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
 </header>
@@ -78,14 +72,14 @@
       <line class="route-faite" x1="10" y1="0" x2="10" y2="1000"/>
     </svg>
     <div class="telephone" aria-hidden="true">
-      <div class="ecran">
+      <div class="ecran"><div class="contenu">
         <img src="/media/app/carte.webp" alt="" width="590" height="1278">
         <img src="/media/app/ia.webp" alt="" width="590" height="1278">
         <img src="/media/app/fiche.webp" alt="" width="590" height="1278">
         <img src="/media/app/alerte.webp" alt="" width="590" height="1278">
         <img src="/media/app/collegues.webp" alt="" width="590" height="1278">
         <span class="appui"></span>
-      </div>
+      </div></div>
     </div>
     <ol class="etapes">
       <li>
@@ -111,6 +105,30 @@
     </ol>
   </div>
   <p class="note">Captures de l’app avec des données d’exemple.</p>
+</section>
+
+<!-- Effet de réseau : chaque chauffeur rend la carte plus juste -->
+<section class="reseau" aria-labelledby="t-reseau">
+  <div>
+    <h2 id="t-reseau">Chaque chauffeur rend la carte plus juste</h2>
+    <p>Un chauffeur répond «&nbsp;Il y a de la demande ici&nbsp;!&nbsp;», et tout le monde le voit pendant 15 minutes. Ceux qui passent confirment, ou disent que ce n’est plus vrai. Plus vous êtes nombreux, plus la carte est fiable.</p>
+    <p>Depuis l’app, «&nbsp;Partager ZoniGo&nbsp;» envoie le lien à tes collègues en un geste.</p>
+  </div>
+  <div class="reseau-dessin" aria-hidden="true">
+    <svg viewBox="0 0 320 320" focusable="false">
+      <g stroke="#18213F" stroke-width="1.5" fill="none"><path d="M0 70H320M0 160H320M0 250H320M70 0V320M160 0V320M250 0V320"/></g>
+      <path d="M0 200 C 80 170, 140 230, 320 180" stroke="#1C3478" stroke-width="9" fill="none" opacity=".7"/>
+      <g class="signal"><circle cx="190" cy="120" r="46" fill="#3DDC84" opacity=".14"/><circle class="onde" cx="190" cy="120" r="46" fill="none" stroke="#3DDC84" stroke-width="2"/><circle cx="190" cy="120" r="9" fill="#3DDC84"/></g>
+      <g class="chauffeurs" fill="#82A0FF">
+        <circle cx="60" cy="60" r="7"/><circle cx="250" cy="40" r="7"/><circle cx="120" cy="140" r="7"/><circle cx="270" cy="220" r="7"/>
+        <circle cx="40" cy="250" r="7"/><circle cx="160" cy="280" r="7"/><circle cx="220" cy="160" r="7"/><circle cx="95" cy="210" r="7"/>
+        <circle cx="300" cy="110" r="7"/><circle cx="20" cy="140" r="7"/>
+      </g>
+      <g class="votes" fill="none" stroke="#FFC454" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M212 152l5 5 9-10"/><path d="M114 132l5 5 9-10"/><path d="M244 32l5 5 9-10"/>
+      </g>
+    </svg>
+  </div>
 </section>
 
 <!-- Ce que l'app surveille : les pastilles arrivent une à une -->
@@ -144,12 +162,31 @@
   </div>
 </section>
 
-<!-- Fin du trajet : la route finit sur le bouton -->
+<!-- Questions fréquentes : chaque réponse s'ouvre d'un appui -->
+<section class="faq" aria-labelledby="t-faq">
+  <h2 id="t-faq">Tes questions</h2>
+  <details><summary>C’est payant&nbsp;?</summary><p>Non. ZoniGo est en phase de test, et l’app est gratuite pendant toute cette période.</p></details>
+  <details><summary>Il faut un code d’invitation&nbsp;?</summary><p>Non, l’inscription est libre&nbsp;: ton e-mail et un pseudo suffisent.</p></details>
+  <details><summary>ZoniGo se connecte à mon compte Uber ou Bolt&nbsp;?</summary><p>Non, jamais. Tu indiques seulement les plateformes avec lesquelles tu roules.</p></details>
+  <details><summary>Les autres chauffeurs voient où je suis&nbsp;?</summary><p>Seulement tes collègues, ceux que tu as acceptés, et à environ 1&nbsp;km près. Tu passes hors ligne quand tu veux.</p></details>
+  <details><summary>Ça marche sur Android&nbsp;?</summary><p>Pas encore&nbsp;: pour l’instant, ZoniGo est seulement sur iPhone.</p></details>
+  <details><summary>C’est quoi, TestFlight&nbsp;?</summary><p>L’app d’Apple pour essayer une app avant sa sortie sur l’App Store. Tes remarques, envoyées depuis «&nbsp;Feedback&nbsp;» dans ZoniGo, servent à l’améliorer.</p></details>
+</section>
+
+<!-- Fin du trajet : la route finit sur le bouton, puis les étapes d'installation -->
 <section class="arrivee" id="arrivee">
   <svg class="route-fin" viewBox="0 0 200 160" aria-hidden="true" focusable="false"><path d="M100 0 C100 60 100 90 100 150"/></svg>
   <h2>Installe ZoniGo avant ta prochaine course.</h2>
   <div class="actions installer"><a class="bouton lien-test" href="#">Installer ZoniGo</a></div>
-  <p class="petit">Gratuite, sur iPhone.</p>
+  <p class="test"><span class="badge-test">En phase de test</span> Gratuite pendant toute cette période.</p>
+  <div id="deroule">
+    <h2 id="t-etapes">Ce qui va se passer</h2>
+    <ol class="trajet" aria-labelledby="t-etapes">
+      <li><span class="arret" aria-hidden="true">1</span><h3>Apple t’ouvre la page de ZoniGo</h3><p>Elle est en anglais, c’est normal. Si tu n’as pas TestFlight, l’app gratuite d’Apple pour les versions de test, touche d’abord «&nbsp;View in App Store&nbsp;» pour l’installer.</p></li>
+      <li><span class="arret" aria-hidden="true">2</span><h3>Installe ZoniGo dans TestFlight</h3><p>Reviens sur la page d’Apple et touche «&nbsp;View in TestFlight&nbsp;», puis «&nbsp;Accepter&nbsp;» et «&nbsp;Installer&nbsp;».</p></li>
+      <li><span class="arret" aria-hidden="true">3</span><h3>Ouvre ZoniGo</h3><p>Crée ton compte avec ton e-mail et ton pseudo, c’est tout.</p></li>
+    </ol>
+  </div>
 </section>
 </main>
 
