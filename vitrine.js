@@ -6,6 +6,7 @@
 (function () {
   if (!window.gsap || !window.ScrollTrigger) return; // bibliothèque absente : page normale
   gsap.registerPlugin(ScrollTrigger, SplitText, DrawSVGPlugin);
+  var lenis = null; // défilement adouci (ordinateur), posé plus bas
   // Sur iPhone, la barre d'adresse de Safari qui apparaît et disparaît ne doit pas tout recalculer.
   ScrollTrigger.config({ ignoreMobileResize: true });
 
@@ -15,7 +16,7 @@
 
     // Défilement adouci (Lenis) : à la molette ou au pavé tactile de l'ordinateur, la page glisse
     // au lieu d'avancer par à-coups. Sur iPhone, le défilement naturel du téléphone est gardé.
-    var lenis = null;
+    lenis = null;
     if (window.Lenis) {
       lenis = new Lenis({ lerp: 0.12, anchors: true });
       lenis.on('scroll', ScrollTrigger.update);
@@ -151,21 +152,25 @@
     // Le téléphone raconte la même scène que le texte : le plan de Bercy, puis la vraie carte
     var ecranScene = scenePlan();
 
+    // Trois temps d'arrêt (p0, p1, p2) : chacun est un « écran » de la visite.
     tl.addLabel('debut', 0)
       .add(ecranScene.entree, 0)
       .to(debutPhrase.lines, { yPercent: 0, duration: 0.6, stagger: 0.12, ease: 'power3.out' }, 0.15)
-      .to(debutPhrase.lines, { yPercent: -110, duration: 0.4, stagger: 0.05, ease: 'power2.in' }, 1.9)
-      .to(question.words, { yPercent: 0, duration: 0.55, stagger: 0.08, ease: 'back.out(1.6)' }, 2.3)
-      .add(ecranScene.autour, 2.9)
-      .to(question.words, { yPercent: -110, duration: 0.4, stagger: 0.04, ease: 'power2.in' }, 3.6)
-      .to(reponse.lines, { yPercent: 0, duration: 0.6, stagger: 0.1, ease: 'power3.out' }, 3.9)
-      .to(reponse.lines, { yPercent: -110, duration: 0.4, stagger: 0.05, ease: 'power2.in' }, 5.6)
-      .add(ecranScene.sortie, 5.6)
-      .to('.route, .arret-route', { autoAlpha: 1, duration: 0.5 }, 5.9)
-      .to(textes[0], { autoAlpha: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 6.0)
-      .to('.route-faite', { drawSVG: '0% ' + (50 / n) + '%', duration: 0.5 }, 6.0);
-    var moments = [6.4]; // moment où chaque arrêt de la route s'allume
-    tl.addLabel('e0', 6.6);
+      .addLabel('p0', 1.5)
+      .to(debutPhrase.lines, { yPercent: -110, duration: 0.4, stagger: 0.05, ease: 'power2.in' }, 1.6)
+      .to(question.words, { yPercent: 0, duration: 0.55, stagger: 0.08, ease: 'back.out(1.6)' }, 2.0)
+      .add(ecranScene.autour, 2.5)
+      .addLabel('p1', 3.4)
+      .to(question.words, { yPercent: -110, duration: 0.4, stagger: 0.04, ease: 'power2.in' }, 3.5)
+      .to(reponse.lines, { yPercent: 0, duration: 0.6, stagger: 0.1, ease: 'power3.out' }, 3.8)
+      .addLabel('p2', 4.6)
+      .to(reponse.lines, { yPercent: -110, duration: 0.4, stagger: 0.05, ease: 'power2.in' }, 4.7)
+      .add(ecranScene.sortie, 4.7)
+      .to('.route, .arret-route', { autoAlpha: 1, duration: 0.5 }, 5.0)
+      .to(textes[0], { autoAlpha: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 5.1)
+      .to('.route-faite', { drawSVG: '0% ' + (50 / n) + '%', duration: 0.5 }, 5.1);
+    var moments = [5.5]; // moment où chaque arrêt de la route s'allume
+    tl.addLabel('e0', 5.7);
 
     // ---- Les écrans : un appui, l'écran suivant arrive, le texte change, la route avance ----
     for (var k = 1; k < n; k++) {
@@ -182,33 +187,85 @@
       tl.addLabel('e' + k, t + 1);
     }
 
-    // ---- Le défilement choisit l'étape ----
-    // Zone épinglée : un temps pour le prologue, puis un temps égal par écran.
-    var PROLOGUE = 130, ETAPE = 75; // en % de la hauteur de l'écran
-    var cible = 'debut', allerVers = null;
-    function aller(label) {
-      if (label === cible) return;
-      var depuis = tl.time(), vers = tl.labels[label];
-      cible = label;
+    // ---- Un geste = un écran ----
+    // Quand la visite arrive en haut de l'écran, la page s'arrête : chaque coup de molette ou de doigt
+    // passe à l'écran suivant (ou précédent), en entier, et rien ne peut être sauté. Le prologue avance
+    // aussi tout seul si on attend. Après le dernier écran, le geste suivant fait repartir la page.
+    var etapes = ['p0', 'p1', 'p2', 'e0'];
+    for (var j = 1; j < n; j++) etapes.push('e' + j);
+    var ici = -1, occupe = false, minuteur = null, allerVers = null;
+    var ATTENTE = { p0: 1.8, p1: 1.6, p2: 1.9 }; // secondes avant d'avancer seul dans le prologue
+
+    function aller(i, seul) {
+      if (minuteur) minuteur.kill();
       if (allerVers) allerVers.kill();
-      // Le prologue se joue à sa vitesse normale ; entre deux écrans, au plus une seconde ;
-      // en remontant tout en haut, il se rembobine vite.
-      var duree = Math.abs(vers - depuis);
-      if (label === 'debut') duree = Math.min(duree, 0.8);
-      else if (label !== 'e0') duree = Math.min(duree, depuis < tl.labels.e0 ? 1.6 : 1); // on descend vite : on abrège
-      allerVers = tl.tweenTo(vers, { duration: duree, ease: 'none' });
+      var depuis = tl.time(), vers = tl.labels[etapes[i]];
+      ici = i;
+      // à sa vitesse quand il avance seul ; plus vite (au plus 0,9 s) quand on fait le geste
+      var duree = seul ? Math.abs(vers - depuis) : Math.min(Math.abs(vers - depuis), 0.9);
+      occupe = !seul; // quand il avance seul, un geste peut le presser
+      allerVers = tl.tweenTo(vers, {
+        duration: Math.max(duree, 0.01), ease: 'none',
+        onComplete: function () {
+          // petit délai avant d'écouter le geste suivant : l'élan du pavé tactile ne doit pas sauter un écran
+          gsap.delayedCall(0.35, function () { occupe = false; });
+          var attente = ATTENTE[etapes[i]];
+          if (attente && gestes.isEnabled) minuteur = gsap.delayedCall(attente, function () { aller(i + 1, true); });
+        }
+      });
     }
-    function etape(self) {
-      if (self.scroll() < self.start + 2) return aller(self.scroll() < self.start - 5 ? 'debut' : 'e0');
-      var fait = (self.scroll() - self.start) / window.innerHeight * 100; // défilé depuis l'épinglage, en %
-      var k = fait < PROLOGUE ? 0 : Math.min(n - 1, 1 + Math.floor((fait - PROLOGUE) / ETAPE));
-      aller('e' + k);
+    function sortir(versLeBas) {
+      if (minuteur) minuteur.kill();
+      gestes.disable(); bloque.disable();
+      if (lenis) lenis.start();
+      var y = versLeBas ? zone.end + 2 : zone.start - 2;
+      if (lenis) lenis.scrollTo(y, { duration: 0.6 }); else window.scrollTo({ top: y, behavior: 'smooth' });
     }
-    ScrollTrigger.create({
-      trigger: scene, start: 'top top', end: '+=' + (PROLOGUE + (n - 1) * ETAPE + 40) + '%',
-      pin: true, anticipatePin: 1,
-      onUpdate: etape, onRefresh: etape,
-      onLeaveBack: function () { aller('debut'); }
+    function suivant() {
+      if (occupe) return;
+      if (ici >= etapes.length - 1) return sortir(true);
+      aller(ici + 1);
+    }
+    function precedent() {
+      if (occupe) return;
+      if (ici <= 0) { tl.tweenTo('debut', { duration: 0.6 }); ici = -1; return sortir(false); }
+      aller(ici - 1);
+    }
+    function entrer(depuisLeBas) {
+      if (gestes.isEnabled) return;
+      zone.scroll(depuisLeBas ? zone.end - 1 : zone.start + 1);
+      if (lenis) lenis.stop();
+      bloque.enable(); gestes.enable();
+      occupe = false;
+      aller(depuisLeBas ? etapes.length - 1 : 0, !depuisLeBas);
+    }
+
+    // Empêche la page de bouger pendant la visite (molette, doigt, barre de défilement)
+    var bloque = ScrollTrigger.observe({
+      type: 'wheel,touch,scroll', preventDefault: true, allowClicks: true,
+      onEnable: function (self) { self.savedScroll = self.scrollY(); },
+      onChangeY: function (self) { self.scrollY(self.savedScroll); }
+    });
+    bloque.disable();
+    // Lit le sens du geste : vers le bas = écran suivant
+    var gestes = ScrollTrigger.observe({
+      type: 'wheel,touch', wheelSpeed: -1, tolerance: 12, preventDefault: true,
+      onUp: suivant, onDown: precedent,
+      onPress: function (self) { if (ScrollTrigger.isTouch) self.event.preventDefault(); }
+    });
+    gestes.disable();
+    // Le clavier aussi (flèches, espace, page suivante)
+    window.addEventListener('keydown', function (e) {
+      if (!gestes.isEnabled) return;
+      if (['ArrowDown', 'PageDown', ' ', 'Spacebar'].indexOf(e.key) > -1) { e.preventDefault(); suivant(); }
+      if (['ArrowUp', 'PageUp'].indexOf(e.key) > -1) { e.preventDefault(); precedent(); }
+    });
+
+    var zone = ScrollTrigger.create({
+      trigger: scene, start: 'top top', end: '+=60%', pin: true, anticipatePin: 1,
+      onEnter: function () { entrer(false); },
+      onEnterBack: function () { entrer(true); },
+      onLeaveBack: function () { if (!gestes.isEnabled) { tl.tweenTo('debut', { duration: 0.6 }); ici = -1; } }
     });
 
     // Allume les arrêts déjà atteints (et les éteint quand on remonte)
