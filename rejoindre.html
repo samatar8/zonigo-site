@@ -4,30 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rejoindre ZoniGo</title>
-<meta name="description" content="ZoniGo, l’app des chauffeurs VTC et taxis d’Île-de-France. La bonne zone, au bon moment. Gratuite, sur invitation.">
+<meta name="description" content="ZoniGo, l’app des chauffeurs VTC et taxis d’Île-de-France. La bonne zone, au bon moment. Gratuite, sur iPhone.">
 <meta name="theme-color" content="#0A0F1E">
 <link rel="icon" href="/media/logo.png">
 <link rel="stylesheet" href="/vitrine.css">
 <!-- Page unique du site : un seul bouton vers le lien public TestFlight (version du 18/12/2026, 2e).
-     Apple affiche lui-même « installer TestFlight » puis « voir ZoniGo » ; le code DRV-RESEAU est
-     rempli d'office dans l'app (à partir de la version qui suit le 18/12/2026).
+     Apple affiche lui-même « installer TestFlight » puis « voir ZoniGo » (page en anglais).
+     Inscription libre depuis la version 16 (parrainage retiré le 18/12/2026) : plus de code à donner.
      index.html est une copie exacte de ce fichier : modifier les deux ensemble.
-     La page qui présente l'app sera publiée plus tard (choix de Sam, 18/12/2026). Aucun cookie, aucune ressource extérieure.
+     Sous le bouton : la visite animée de l'app (demande de Sam, 18/12/2026), animée par GSAP
+     (bibliothèque gratuite, copiée dans /theme/gsap, licence « standard no charge » de GreenSock), code dans /vitrine.js.
+     Captures de l'app = scène de démonstration avec des données d'exemple (c'est écrit sous la visite).
+     Aucun cookie, aucune ressource extérieure.
      Le petit script du bas regarde seulement le téléphone utilisé (iPhone, Android, appli
-     TikTok ou Instagram) pour afficher la bonne aide. Rien n'est envoyé nulle part.
-     Code d'invitation commun aux réseaux : DRV-RESEAU (table codes_reseaux, plafonné). -->
+     TikTok ou Instagram) pour afficher la bonne aide. Rien n'est envoyé nulle part. -->
 </head>
 <body>
-<header class="haut">
+<header class="haut" id="haut">
   <!-- Plan de Paris simplifié la nuit (dessin, pas une vraie carte) : rues, périphérique, Seine, deux zones -->
   <svg class="plan" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
     <g fill="none" stroke="#18213F" stroke-width="1.5">
-      <path d="M0 130 L1200 70 M0 300 L1200 250 M0 470 L1200 430 M0 650 L1200 690 M150 0 L210 800 M420 0 L450 800 M700 0 L680 800 M960 0 L1010 800"/>
+      <path class="rue" d="M0 130 L1200 70 M0 300 L1200 250 M0 470 L1200 430 M0 650 L1200 690 M150 0 L210 800 M420 0 L450 800 M700 0 L680 800 M960 0 L1010 800"/>
     </g>
-    <ellipse cx="760" cy="390" rx="330" ry="250" fill="none" stroke="#22305F" stroke-width="3"/>
-    <path d="M0 360 C 220 300, 380 470, 600 400 S 950 290, 1200 380" fill="none" stroke="#1C3478" stroke-width="12" stroke-linecap="round" opacity=".75"/>
-    <circle cx="880" cy="320" r="70" fill="#FFC454" opacity=".08"/><circle cx="880" cy="320" r="7" fill="#FFC454" opacity=".8"/>
-    <circle cx="1060" cy="640" r="50" fill="#82A0FF" opacity=".08"/><circle cx="1060" cy="640" r="6" fill="#82A0FF" opacity=".8"/>
+    <ellipse class="rue" cx="760" cy="390" rx="330" ry="250" fill="none" stroke="#22305F" stroke-width="3"/>
+    <path class="seine" d="M0 360 C 220 300, 380 470, 600 400 S 950 290, 1200 380" fill="none" stroke="#1C3478" stroke-width="12" stroke-linecap="round" opacity=".75"/>
+    <circle class="halo" cx="880" cy="320" r="70" fill="#FFC454" opacity=".08"/><circle cx="880" cy="320" r="7" fill="#FFC454" opacity=".8"/>
+    <circle class="halo" cx="1060" cy="640" r="50" fill="#82A0FF" opacity=".08"/><circle cx="1060" cy="640" r="6" fill="#82A0FF" opacity=".8"/>
   </svg>
   <a class="entete" href="/"><img src="/media/logo.png" alt=""><span>ZoniGo</span></a>
   <!-- Ouvert depuis l'appli TikTok ou Instagram : leurs navigateurs bloquent souvent l'ouverture des apps. -->
@@ -42,20 +44,114 @@
 
   <div class="hero">
     <div>
-      <h1>Installe ZoniGo.</h1>
+      <h1 id="titre">Installe ZoniGo.</h1>
       <p class="chapo">L’app des chauffeurs VTC et taxis d’Île-de-France. Gratuite, sur iPhone.</p>
-      <div class="actions" id="installer"><a class="bouton" id="lien-test" href="#">Installer ZoniGo</a></div>
+      <div class="actions" id="installer"><a class="bouton lien-test" id="lien-test" href="#">Installer ZoniGo</a></div>
     </div>
     <div id="deroule">
       <h2 id="t-etapes">Ce qui va se passer</h2>
       <ol class="trajet" aria-labelledby="t-etapes">
-        <li><span class="arret" aria-hidden="true">1</span><h3>Apple t’ouvre la page de ZoniGo</h3><p>Si tu n’as pas TestFlight, l’app gratuite d’Apple pour les versions de test, touche d’abord «touche d’abord «&nbsp;Voir dans l’App Store&nbsp;» pour l’installer.nbsp;View in App Storetouche d’abord «&nbsp;Voir dans l’App Store&nbsp;» pour l’installer.nbsp;» pour l’installer. La page d’Apple est en anglais, c’est normal.</p></li>
-        <li><span class="arret" aria-hidden="true">2</span><h3>Installe ZoniGo dans TestFlight</h3><p>Reviens sur la page d’Apple et touche «Touche «&nbsp;Voir dans TestFlight&nbsp;», puis «&nbsp;Accepter&nbsp;» et «&nbsp;Installer&nbsp;».nbsp;View in TestFlightTouche «&nbsp;Voir dans TestFlight&nbsp;», puis «&nbsp;Accepter&nbsp;» et «&nbsp;Installer&nbsp;».nbsp;», puis «Touche «&nbsp;Voir dans TestFlight&nbsp;», puis «&nbsp;Accepter&nbsp;» et «&nbsp;Installer&nbsp;».nbsp;AccepterTouche «&nbsp;Voir dans TestFlight&nbsp;», puis «&nbsp;Accepter&nbsp;» et «&nbsp;Installer&nbsp;».nbsp;» et «Touche «&nbsp;Voir dans TestFlight&nbsp;», puis «&nbsp;Accepter&nbsp;» et «&nbsp;Installer&nbsp;».nbsp;InstallerTouche «&nbsp;Voir dans TestFlight&nbsp;», puis «&nbsp;Accepter&nbsp;» et «&nbsp;Installer&nbsp;».nbsp;».</p></li>
-        <li><span class="arret" aria-hidden="true">3</span><h3>Ouvre ZoniGo</h3><p>Il ne reste que ton e-mail et ton pseudo.</p><p class="code">Si on te demande un code d’invitation, tape <strong>DRV-RESEAU</strong></p></li>
+        <li><span class="arret" aria-hidden="true">1</span><h3>Apple t’ouvre la page de ZoniGo</h3><p>Elle est en anglais, c’est normal. Si tu n’as pas TestFlight, l’app gratuite d’Apple pour les versions de test, touche d’abord «&nbsp;View in App Store&nbsp;» pour l’installer.</p></li>
+        <li><span class="arret" aria-hidden="true">2</span><h3>Installe ZoniGo dans TestFlight</h3><p>Reviens sur la page d’Apple et touche «&nbsp;View in TestFlight&nbsp;», puis «&nbsp;Accepter&nbsp;» et «&nbsp;Installer&nbsp;».</p></li>
+        <li><span class="arret" aria-hidden="true">3</span><h3>Ouvre ZoniGo</h3><p>Crée ton compte avec ton e-mail et ton pseudo, c’est tout.</p></li>
       </ol>
     </div>
   </div>
+  <a class="decouvrir" href="#probleme">Découvre l’app<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
 </header>
+
+<main>
+<!-- Le problème de départ du chauffeur : les mots s'allument au défilement -->
+<section class="probleme" id="probleme">
+  <p class="grand" id="phrase">Tu viens de déposer un client à Bercy. Le quartier est calme. Tu vas où&nbsp;?</p>
+  <p class="reponse">ZoniGo te montre ce qui se passe autour de toi, en direct.</p>
+</section>
+
+<!-- Visite de l'app : sans animation, c'est une simple liste (capture + texte).
+     Avec animation, le téléphone reste à l'écran, les captures se remplacent après un « appui »
+     et la route jaune avance d'un arrêt à chaque fonction. -->
+<section class="visite" id="visite" aria-labelledby="t-visite">
+  <h2 id="t-visite" class="titre-visite">Ce que tu as dans l’app</h2>
+  <div class="scene">
+    <svg class="route" viewBox="0 0 20 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <line class="route-fond" x1="10" y1="0" x2="10" y2="1000"/>
+      <line class="route-faite" x1="10" y1="0" x2="10" y2="1000"/>
+    </svg>
+    <div class="telephone" aria-hidden="true">
+      <div class="ecran">
+        <img src="/media/app/carte.webp" alt="" width="590" height="1278">
+        <img src="/media/app/ia.webp" alt="" width="590" height="1278">
+        <img src="/media/app/fiche.webp" alt="" width="590" height="1278">
+        <img src="/media/app/alerte.webp" alt="" width="590" height="1278">
+        <img src="/media/app/collegues.webp" alt="" width="590" height="1278">
+        <span class="appui"></span>
+      </div>
+    </div>
+    <ol class="etapes">
+      <li>
+        <img class="capture" src="/media/app/carte.webp" alt="La carte de ZoniGo autour de Bastille, avec gares, concerts et collègues" width="590" height="1278" loading="lazy">
+        <div><h3>La carte en direct</h3><p>Gares, aéroports, concerts, pannes, pluie&nbsp;: tout ce qui fait bouger la demande, au même endroit, autour de toi.</p></div>
+      </li>
+      <li>
+        <img class="capture" src="/media/app/ia.webp" alt="ZoniGo IA conseille l’Accor Arena, la Gare de Lyon ou Orly, avec le temps de trajet" width="590" height="1278" loading="lazy">
+        <div><h3>ZoniGo IA</h3><p>Un appui, et l’IA te propose où aller maintenant, avec la raison et le temps de trajet. Et deux autres idées si tu préfères.</p></div>
+      </li>
+      <li>
+        <img class="capture" src="/media/app/fiche.webp" alt="La fiche de l’Accor Arena : sortie vers 23h20, où se placer, comment les gens repartent" width="590" height="1278" loading="lazy">
+        <div><h3>Chaque lieu expliqué</h3><p>Heure de sortie, où te placer, comment les gens repartent. Quand ça ne vaut pas le déplacement, la fiche le dit. «&nbsp;Y&nbsp;aller&nbsp;» ouvre ton GPS.</p></div>
+      </li>
+      <li>
+        <img class="capture" src="/media/app/alerte.webp" alt="Bandeau vert : Lynx signale de la demande à 900 mètres" width="590" height="1278" loading="lazy">
+        <div><h3>Les signaux des chauffeurs</h3><p>«&nbsp;Il y a de la demande ici&nbsp;?&nbsp;» Les chauffeurs répondent d’un geste, et tu es prévenu quand un collègue en signale près de toi.</p></div>
+      </li>
+      <li>
+        <img class="capture" src="/media/app/collegues.webp" alt="L’onglet Collègues : Lynx signale de la demande à 750 mètres" width="590" height="1278" loading="lazy">
+        <div><h3>Tes collègues</h3><p>Ajoute les chauffeurs que tu connais. Vous vous voyez sur la carte, à peu près, avec vos signaux.</p></div>
+      </li>
+    </ol>
+  </div>
+  <p class="note">Captures de l’app avec des données d’exemple.</p>
+</section>
+
+<!-- Ce que l'app surveille : les pastilles arrivent une à une -->
+<section class="surveille" aria-labelledby="t-surveille">
+  <h2 id="t-surveille">Ce que ZoniGo surveille pour toi</h2>
+  <ul class="pastilles">
+    <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4"/></svg><span><b>Les grandes gares</b>Arrivées et retards des trains</span></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 14l18-6-2 5-7 1-4 6H6l2-6-5 0z"/></svg><span><b>CDG et Orly</b>Vols de l’heure, arrivées tardives</span></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span><b>Concerts et matchs</b>Heure de sortie estimée</span></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg><span><b>Pannes et travaux</b>RER et métro coupés</span></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 15a5 5 0 1 1 9.6-3H18a3.5 3.5 0 0 1 0 7H8a4 4 0 0 1-1-4z"/><path d="M9 21l-1 2M14 21l-1 2"/></svg><span><b>La pluie</b>Dans le prochain quart d’heure</span></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12l-6 8z"/><path d="M12 11v9M8 21h8"/></svg><span><b>Bars et restaurants</b>Les quartiers qui sortent</span></li>
+  </ul>
+</section>
+
+<!-- Position approximative : le point précis devient une zone floue au défilement -->
+<section class="flou" aria-labelledby="t-flou">
+  <div class="flou-dessin" aria-hidden="true">
+    <svg viewBox="0 0 300 300" focusable="false">
+      <defs><filter id="brouille"><feGaussianBlur stdDeviation="10"/></filter></defs>
+      <g class="quadrillage" stroke="#18213F" stroke-width="1.5"><path d="M0 60H300M0 150H300M0 240H300M60 0V300M150 0V300M240 0V300"/></g>
+      <circle class="zone" cx="150" cy="150" r="110" fill="#82A0FF" opacity=".22" filter="url(#brouille)"/>
+      <circle class="zone-bord" cx="150" cy="150" r="110" fill="none" stroke="#82A0FF" stroke-width="2" stroke-dasharray="6 7"/>
+      <circle class="point" cx="150" cy="150" r="9" fill="#82A0FF"/>
+    </svg>
+    <span class="km">≈ 1 km</span>
+  </div>
+  <div>
+    <h2 id="t-flou">Ta position reste floue</h2>
+    <p>Tes collègues te voient à environ 1&nbsp;km près, jamais au mètre. Ta position n’est envoyée à aucun service extérieur. Et tu passes hors ligne quand tu veux.</p>
+  </div>
+</section>
+
+<!-- Fin du trajet : la route finit sur le bouton -->
+<section class="arrivee" id="arrivee">
+  <svg class="route-fin" viewBox="0 0 200 160" aria-hidden="true" focusable="false"><path d="M100 0 C100 60 100 90 100 150"/></svg>
+  <h2>Installe ZoniGo avant ta prochaine course.</h2>
+  <div class="actions installer"><a class="bouton lien-test" href="#">Installer ZoniGo</a></div>
+  <p class="petit">Gratuite, sur iPhone.</p>
+</section>
+</main>
 
 
 <footer>
@@ -66,16 +162,21 @@
 <script>
   // Lien public de test de ZoniGo dans TestFlight (App Store Connect, groupe « Chauffeurs testeurs »).
   var LIEN_TEST = 'https://testflight.apple.com/join/HsktbZSr';
-  document.getElementById('lien-test').href = LIEN_TEST;
+  document.querySelectorAll('.lien-test').forEach(function (a) { a.href = LIEN_TEST; });
 
   // Seulement pour choisir l'aide à afficher : rien n'est gardé ni envoyé.
   var ua = navigator.userAgent || '';
   var android = /Android/i.test(ua);
   var appliSociale = /Instagram|FBAN|FBAV|musical_ly|BytedanceWebview|TikTok/i.test(ua);
   document.getElementById('android').hidden = !android;
-  document.getElementById('installer').hidden = android;
+  document.querySelectorAll('#installer, .installer').forEach(function (b) { b.hidden = android; });
   document.getElementById('deroule').hidden = android;
   document.getElementById('dans-appli').hidden = android || !appliSociale;
 </script>
+<script src="/theme/gsap/gsap.min.js"></script>
+<script src="/theme/gsap/ScrollTrigger.min.js"></script>
+<script src="/theme/gsap/SplitText.min.js"></script>
+<script src="/theme/gsap/DrawSVGPlugin.min.js"></script>
+<script src="/vitrine.js"></script>
 </body>
 </html>
