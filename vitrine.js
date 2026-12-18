@@ -41,6 +41,8 @@
 
     // Les deux zones « respirent » sur le plan, comme sur la carte de l'app
     gsap.to('.plan .halo', { scale: 2.4, opacity: 0, transformOrigin: '50% 50%', duration: 2.4, ease: 'sine.out', repeat: -1, stagger: 1.2 });
+    // « Découvre l'app » s'efface dès qu'on commence à descendre
+    gsap.fromTo('.decouvrir', { autoAlpha: 1 }, { autoAlpha: 0, ease: 'none', immediateRender: false, scrollTrigger: { trigger: '#haut', start: 'top top', end: '+=140', scrub: true } });
     // La flèche « Découvre l'app » fait signe de descendre
     gsap.to('.decouvrir svg', { y: 7, duration: 0.8, ease: 'sine.inOut', yoyo: true, repeat: -1 });
     // Le plan s'éloigne doucement quand on descend
@@ -84,8 +86,9 @@
     // Façon dont chaque nouvel écran arrive, comme dans l'app (t = moment dans le déroulé)
     var transitions = [
       null,
-      function (t) { // ZoniGo IA : le panneau se dévoile depuis le bas
-        tl.fromTo(ecrans[1], { autoAlpha: 1, clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.5 }, t);
+      function (t) { // ZoniGo IA : le panneau monte depuis le bas
+        // (glissement simple plutôt qu'une découpe : bien plus léger à animer sur iPhone)
+        tl.fromTo(ecrans[1], { autoAlpha: 1, yPercent: 100 }, { yPercent: 0, duration: 0.5, ease: 'power3.out' }, t);
       },
       function (t) { // la fiche pousse depuis la droite
         tl.fromTo(ecrans[2], { autoAlpha: 1, xPercent: 100 }, { xPercent: 0, duration: 0.5 }, t)
@@ -176,8 +179,9 @@
     var nbEtapes = n + 3; // 3 temps du prologue + 5 écrans
     ScrollTrigger.create({
       animation: tl, trigger: scene, start: 'top top', end: '+=' + (nbEtapes * PAR_ETAPE) + '%',
-      pin: true, anticipatePin: 1, scrub: 0.4,
-      snap: { snapTo: 'labelsDirectional', duration: { min: 0.2, max: 0.6 }, delay: 0.05, ease: 'power1.inOut' }
+      pin: true, anticipatePin: 1, scrub: 0.5,
+      // le calage attend que le doigt ait vraiment fini (sinon il « accroche » pendant l'élan)
+      snap: { snapTo: 'labelsDirectional', duration: { min: 0.3, max: 0.7 }, delay: 0.18, ease: 'power2.inOut', inertia: false }
     });
 
     // Allume les arrêts déjà atteints (et les éteint quand on remonte)
@@ -253,9 +257,11 @@
     // Ton icône « respire » comme sur la carte de l'app
     gsap.fromTo('.flou .moi-onde', { scale: 1, opacity: 0.8 }, { scale: 2.2, opacity: 0, transformOrigin: '148px 168px', duration: 1.6, repeat: -1, ease: 'sine.out' });
 
+    // Le dessin entre dès que la section arrive à l'écran (pas de vide avant)
+    gsap.from('.flou-dessin', { y: 40, autoAlpha: 0, duration: 0.7, ease: 'power3.out', scrollTrigger: { trigger: '.flou', start: 'top 80%' } });
     // Les trois temps arrivent vite : un court défilement suffit pour voir « Hors ligne »
     var tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, scrollTrigger: { trigger: '.flou', start: 'top top', end: 'bottom bottom', scrub: 0.3 } });
-    tl.from('.flou-dessin', { y: 40, autoAlpha: 0, duration: 0.3 }, 0)
+    tl.to({}, { duration: 0.15 }, 0)
       // 2. ce que voient tes collègues : l'icône se fond dans une grande zone floue
       .to('.flou .moi', { autoAlpha: 0, scale: 0.4, transformOrigin: '148px 168px', duration: 0.4 }, 0.4)
       .to('.flou .zone', { autoAlpha: 1, scale: 1, duration: 0.5 }, 0.4)
