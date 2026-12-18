@@ -19,6 +19,8 @@
   .essentiel h2 { margin-top:0; }
   ul { padding-left:1.25rem; } li { margin:.4rem 0; }
   a { color:var(--accent); overflow-wrap:anywhere; }
+  .credits { margin-top:2.75rem; color:var(--doux); font-size:.95rem; }
+  .credits summary { cursor:pointer; font-weight:600; min-height:44px; display:flex; align-items:center; }
 </style>
 </head>
 <body>
@@ -36,10 +38,10 @@
 <h2>Hébergement du site</h2>
 <p>GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis. <a href="https://support.github.com">support.github.com</a></p>
 
-<h2>Crédits des données</h2>
-<!-- Seulement les crédits exigés par les licences, sans dire à quoi sert chaque source (choix de Sam, 18/12/2026).
-     Toute nouvelle source s'ajoute à cette liste. -->
-<p>ZoniGo combine des données publiques et en tire ses propres estimations. Elles sont réutilisées sous ces licences&nbsp;:</p>
+<!-- Crédits exigés par les licences, repliés sur une seule ligne (choix de Sam, 18/12/2026) :
+     rien n'est visible sans toucher la ligne. Toute nouvelle source s'ajoute à la liste. -->
+<details class="credits">
+<summary>Crédits des données</summary>
 <ul>
 <li>SNCF et SNCF Gares &amp; Connexions, via <a href="https://transport.data.gouv.fr">transport.data.gouv.fr</a> et <a href="https://ressources.data.sncf.com">ressources.data.sncf.com</a> : <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a></li>
 <li><a href="https://prim.iledefrance-mobilites.fr">Île-de-France Mobilités</a> : Licence Mobilités et <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></li>
@@ -56,6 +58,7 @@
 <li><a href="https://www.openstreetmap.org/copyright">© les contributeurs d’OpenStreetMap</a> : <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a></li>
 </ul>
 <p>Ces organismes ne sont pas partenaires de ZoniGo et ne sont pas responsables de ce que l’app affiche.</p>
+</details>
 
 <h2>Fiabilité</h2>
 <p>Les informations sont données à titre indicatif : elles peuvent être en retard, incomplètes ou fausses. ZoniGo ne garantit ni course ni revenu. Utilise l’app à l’arrêt et respecte le code de la route.</p>
