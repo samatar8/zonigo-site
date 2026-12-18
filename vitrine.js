@@ -6,6 +6,8 @@
 (function () {
   if (!window.gsap || !window.ScrollTrigger) return; // bibliothèque absente : page normale
   gsap.registerPlugin(ScrollTrigger, SplitText, DrawSVGPlugin);
+  // Sur iPhone, la barre d'adresse de Safari qui apparaît et disparaît ne doit pas tout recalculer.
+  ScrollTrigger.config({ ignoreMobileResize: true });
 
   var mm = gsap.matchMedia();
   mm.add('(prefers-reduced-motion: no-preference)', function () {
