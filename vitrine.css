@@ -28,6 +28,8 @@ h1, h2, h3 { font-weight:800; text-wrap:balance; }
 .entete { position:relative; display:flex; align-items:center; gap:.6rem; max-width:68rem; margin:0 auto; text-decoration:none; }
 .entete img { width:2.4rem; height:2.4rem; border-radius:.6rem; }
 .entete span { font-weight:800; font-size:1.3rem; color:var(--bleu); }
+/* Pour qui est l'app, en une étiquette à côté du nom (demande de Sam, 18/12/2026) */
+.cible { font-style:normal; font-weight:700; font-size:.8rem; line-height:1.2; color:var(--doux); border:1px solid var(--trait); border-radius:2rem; padding:.25rem .7rem; margin-left:.2rem; white-space:nowrap; }
 .hero { position:relative; max-width:68rem; margin:2.2rem auto 0; display:grid; gap:2.4rem; align-items:center; }
 h1 { font-size:clamp(2.6rem, 9vw, 4.6rem); line-height:1.02; letter-spacing:-.02em; margin:0; }
 .chapo { color:var(--doux); font-size:1.15rem; max-width:31rem; margin:1rem 0 0; }
@@ -88,7 +90,6 @@ footer { max-width:70.5rem; margin:0 auto; padding:2rem 1.25rem 3rem; border-top
 
 /* ---------- Visite de l'app ---------- */
 .visite { max-width:68rem; margin:0 auto; padding:2rem 1.25rem 1rem; }
-.titre-visite { margin-bottom:2rem; }
 .scene { position:relative; }
 .route, .telephone { display:none; }
 .etapes { list-style:none; margin:0; padding:0; display:grid; gap:3rem; }
@@ -99,7 +100,6 @@ footer { max-width:70.5rem; margin:0 auto; padding:2rem 1.25rem 3rem; border-top
 @media (min-width:52rem) { .etapes li { grid-template-columns:16rem 1fr; gap:2.5rem; } }
 
 /* Version animée : le téléphone reste à l'écran, les textes se remplacent */
-html.anime .titre-visite { position:relative; z-index:2; }
 html.anime .scene { height:100vh; height:100svh; display:grid; grid-template-rows:1fr auto; align-items:center; justify-items:center; padding:1rem 0 .8rem 1.9rem; }
 html.anime .capture { display:none; }
 html.anime .route { display:block; position:absolute; left:.1rem; top:1rem; width:1.25rem; height:calc(100% - 2rem); overflow:visible; }
@@ -109,9 +109,9 @@ html.anime .route { display:block; position:absolute; left:.1rem; top:1rem; widt
 .arret-route { position:absolute; left:.25rem; width:1.15rem; height:1.15rem; border-radius:50%; background:var(--nuit); border:3px solid var(--trait); transform:translateY(-50%); }
 .arret-route.allume { background:var(--jaune); border-color:var(--jaune); box-shadow:0 0 0 7px rgba(255,196,84,.18); }
 html.anime .telephone { display:block; position:relative; height:min(calc(100svh - 11.5rem), 46rem); aspect-ratio:590/1278; border-radius:2.2rem; padding:7px; background:linear-gradient(160deg,#3A4680,#141A33 45%,#252E5C); box-shadow:0 30px 80px -20px rgba(130,160,255,.35), 0 0 0 1px #3A4680; perspective:900px; }
-.ecran { position:relative; width:100%; height:100%; border-radius:1.8rem; overflow:hidden; background:#000; }
+.ecran { position:relative; width:100%; height:100%; border-radius:1.8rem; overflow:hidden; clip-path:inset(0 round 1.8rem); background:#000; }
 .contenu { position:absolute; inset:0; }
-.ecran img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.contenu > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 /* L'« appui » : un rond blanc qui grossit et s'efface, comme un doigt */
 .appui { position:absolute; width:16%; aspect-ratio:1; border-radius:50%; background:rgba(255,255,255,.42); border:2px solid rgba(255,255,255,.95); transform:translate(-50%,-50%) scale(0); opacity:0; pointer-events:none; }
 html.anime .etapes { display:block; position:relative; width:100%; max-width:30rem; min-height:8rem; margin-top:.8rem; }
@@ -200,14 +200,16 @@ h1#titre { font-size:clamp(3rem, 13vw, 5.6rem); max-width:11ch; }
   .decouvrir { display:none; }
 }
 @media (min-width:52rem) {
-  .hero { text-align:left; justify-items:stretch; grid-template-columns:1.2fr 1fr; }
+  .hero { text-align:left; justify-items:stretch; grid-template-columns:1.2fr 1fr; align-items:center; }
   .hero > div:first-child { align-items:flex-start; }
   .hero .actions { justify-content:flex-start; }
-  .decouvrir { margin-bottom:1.5rem; }
+  /* « Découvre l'app » sous le texte, aligné à gauche comme lui (centré, il paraissait décalé) */
+  .decouvrir { margin:2.6rem 0 1.5rem; align-self:center; width:100%; max-width:68rem; align-items:flex-start; }
 }
 .haut > .entete, .haut > .encadre { width:100%; }
 @media (max-width:51.99rem) {
   .hero .test { display:flex; flex-direction:column; align-items:center; gap:.45rem; }
+  .hero .badge-test { margin-right:0; }
   .hero-tel { height:min(54svh, 28rem); margin-bottom:-14svh; }
 }
 @media (max-width:51.99rem) { .entete { justify-content:center; } }
@@ -243,11 +245,25 @@ html.anime .flou-temps li { position:absolute; inset:0 0 auto 0; }
 .etats > span { grid-area:1/1; text-align:right; }
 .etat-off { visibility:hidden; }
 
-/* Prologue de la visite : par-dessus le téléphone assombri (avec animations) */
-html.anime .prologue { position:absolute; inset:0; z-index:4; display:grid; align-content:center; padding:0 1.25rem 0 0; pointer-events:none; }
-html.anime .prologue > * { grid-area:1/1; }
-html.anime .prologue .grand { font-size:clamp(2.2rem, 9vw, 4.2rem); text-shadow:0 2px 24px #0A0F1E; }
-html.anime .prologue .reponse { font-size:clamp(1.6rem, 3.4vw, 2.6rem); font-weight:800; color:var(--texte); margin:0; max-width:20ch; text-shadow:0 2px 24px #0A0F1E; }
+/* Prologue de la visite (avec animations) : il s'écrit à la place des textes de la visite,
+   sous le téléphone sur mobile, à sa gauche sur ordinateur. */
+html.anime .prologue { position:relative; z-index:2; grid-row:2; grid-column:1; width:100%; max-width:30rem; padding:0; margin-top:.8rem; display:grid; align-items:center; pointer-events:none; }
+html.anime .prologue > * { grid-area:1/1; margin:0; }
+html.anime .tel-place { grid-row:1; grid-column:1; }
+html.anime .etapes { grid-row:2; grid-column:1; }
+html.anime .prologue .grand { font-size:clamp(1.45rem, 5.6vw, 2.6rem); line-height:1.15; max-width:none; display:grid; }
+html.anime .prologue .grand > span { grid-area:1/1; align-self:center; }
+html.anime .prologue .question { font-size:1.7em; letter-spacing:-.03em; }
+html.anime .prologue .reponse { font-size:clamp(1.3rem, 4.6vw, 2.2rem); font-weight:800; line-height:1.2; color:var(--texte); max-width:22ch; }
 html.anime .prologue .reponse::before { display:none; }
-html.anime .prologue .titre-visite { font-size:clamp(2.2rem, 9vw, 3.6rem); margin:0; text-shadow:0 2px 24px #0A0F1E; }
-@media (min-width:52rem) { html.anime .prologue { padding-left:3rem; } }
+@media (min-width:52rem) {
+  html.anime .prologue, html.anime .etapes { grid-column:1; grid-row:1; margin:0; }
+  html.anime .tel-place { grid-column:2; grid-row:1; }
+}
+
+/* Prologue : plan de Bercy dessiné dans l'écran (choix de Sam, 18/12/2026) */
+.plan-bercy { display:none; }
+html.anime .plan-bercy { display:block; position:absolute; inset:0; width:100%; height:100%; z-index:3; }
+.plan-bercy text { font:700 13px Jakarta, system-ui, sans-serif; fill:#EEF1FB; }
+.pb-toi text { fill:#FFC454; }
+.plan-bercy .pb-quartier { fill:#4E5B8C; font-size:15px; letter-spacing:.2em; }

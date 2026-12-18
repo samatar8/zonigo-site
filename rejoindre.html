@@ -7,13 +7,14 @@
 <meta name="description" content="ZoniGo, l’app des chauffeurs VTC et taxis d’Île-de-France. La bonne zone, au bon moment. Gratuite, sur iPhone.">
 <meta name="theme-color" content="#0A0F1E">
 <link rel="icon" href="/media/logo.png">
-<link rel="stylesheet" href="/vitrine.css?v=20261218-2030">
+<link rel="stylesheet" href="/vitrine.css?v=20261218-2105">
 <!-- Page unique du site : un seul bouton vers le lien public TestFlight (version du 18/12/2026, 2e).
      Apple affiche lui-même « installer TestFlight » puis « voir ZoniGo » (page en anglais).
      Inscription libre depuis la version 16 (parrainage retiré le 18/12/2026) : plus de code à donner.
      index.html est une copie exacte de ce fichier : modifier les deux ensemble.
      Sous le bouton : la visite animée de l'app (demande de Sam, 18/12/2026), animée par GSAP
      (bibliothèque gratuite, copiée dans /theme/gsap, licence « standard no charge » de GreenSock), code dans /vitrine.js.
+     Défilement adouci sur ordinateur par Lenis (gratuit, licence MIT, copié dans /theme/lenis).
      Captures de l'app = scène de démonstration avec des données d'exemple (c'est écrit sous la visite).
      Après chaque changement de vitrine.css ou vitrine.js, changer le « ?v= » des deux liens en bas et en haut :
      sinon Safari garde l'ancienne version en mémoire et la page s'affiche mal. Aucun cookie, aucune ressource extérieure.
@@ -32,7 +33,7 @@
     <circle class="halo" cx="880" cy="320" r="70" fill="#FFC454" opacity=".08"/><circle cx="880" cy="320" r="7" fill="#FFC454" opacity=".8"/>
     <circle class="halo" cx="1060" cy="640" r="50" fill="#82A0FF" opacity=".08"/><circle cx="1060" cy="640" r="6" fill="#82A0FF" opacity=".8"/>
   </svg>
-  <a class="entete" href="/"><img src="/media/logo.png" alt=""><span>ZoniGo</span></a>
+  <a class="entete" href="/"><img src="/media/logo.png" alt=""><span>ZoniGo</span><em class="cible">Chauffeurs VTC &amp; taxi</em></a>
   <!-- Ouvert depuis l'appli TikTok ou Instagram : leurs navigateurs bloquent souvent l'ouverture des apps. -->
   <div class="encadre" id="dans-appli" hidden>
     <strong>Ouvre d’abord cette page dans Safari.</strong>
@@ -59,13 +60,13 @@
 <!-- Visite de l'app, précédée du « Tu vas où ? » : sans animation, c'est une simple liste (capture + texte).
      Avec animation, le téléphone reste à l'écran, les captures se remplacent après un « appui »
      et la route jaune avance d'un arrêt à chaque fonction. -->
-<section class="visite" id="visite" aria-labelledby="t-visite">
+<section class="visite" id="visite" aria-label="Visite de l’app">
   <div class="scene">
-    <!-- Prologue : le problème du chauffeur, écrit par-dessus le téléphone assombri, puis la visite commence -->
+    <!-- Prologue : le problème du chauffeur. Avec animations, il s'écrit à la place des textes de la visite,
+         pendant que le téléphone raconte la scène, puis la visite commence. -->
     <div class="prologue" id="probleme">
-      <p class="grand" id="phrase">Tu viens de déposer un client à Bercy. Le quartier est calme. Tu vas où&nbsp;?</p>
+      <p class="grand" id="phrase"><span class="debut-phrase">Tu viens de déposer un client à Bercy. Le quartier est calme.</span> <span class="question">Tu vas où&nbsp;?</span></p>
       <p class="reponse">ZoniGo te montre ce qui se passe autour de toi, en direct.</p>
-      <h2 id="t-visite" class="titre-visite">Ce que tu as dans l’app</h2>
     </div>
     <svg class="route" viewBox="0 0 20 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <line class="route-fond" x1="10" y1="0" x2="10" y2="1000"/>
@@ -73,6 +74,18 @@
     </svg>
     <div class="tel-place"><div class="telephone" aria-hidden="true">
       <div class="ecran"><div class="contenu">
+        <!-- Prologue (avec animations) : un plan de Bercy dessiné, « Toi » au milieu, puis ce qui se passe autour -->
+        <svg class="plan-bercy" viewBox="0 0 300 650" preserveAspectRatio="xMidYMid slice">
+          <rect width="300" height="650" fill="#0C1226"/>
+          <path class="pb-parc" d="M175 545 L300 505 L300 600 L195 640 Z" fill="#11291F"/>
+          <path class="pb-rue" d="M0 140 L300 210 M0 260 L300 300 M40 0 L120 650 M170 0 L230 650 M0 420 L300 380 M260 0 L300 120 M0 60 L300 90 M0 330 L120 345 M100 0 L60 300 M230 220 L300 250 M0 560 L160 600" fill="none" stroke="#1E2950" stroke-width="2"/>
+          <path class="pb-rue" d="M0 30 L300 0 M200 0 L150 300 M0 200 L90 120 M300 330 L180 650" fill="none" stroke="#18213F" stroke-width="1.2"/>
+          <text class="pb-quartier" x="245" y="600" text-anchor="middle">Bercy</text>
+          <path class="pb-seine" d="M-20 470 C 70 430, 140 520, 220 470 S 300 400, 330 420" fill="none" stroke="#1C3478" stroke-width="16" stroke-linecap="round"/>
+          <g class="pb-lieu pb-arena"><circle class="pb-onde" cx="215" cy="345" r="22" fill="#E86FB5" opacity=".25"/><circle cx="215" cy="345" r="9" fill="#E86FB5"/><text x="215" y="318" text-anchor="middle">Accor Arena</text></g>
+          <g class="pb-lieu pb-gare"><circle class="pb-onde" cx="95" cy="205" r="22" fill="#82A0FF" opacity=".25"/><circle cx="95" cy="205" r="9" fill="#82A0FF"/><text x="95" y="178" text-anchor="middle">Gare de Lyon</text></g>
+          <g class="pb-toi"><circle class="pb-halo" cx="150" cy="400" r="16" fill="#FFC454" opacity=".3"/><circle cx="150" cy="400" r="8" fill="#FFC454" stroke="#0C1226" stroke-width="3"/><text x="150" y="432" text-anchor="middle">Toi</text></g>
+        </svg>
         <img src="/media/app/carte.webp" alt="" width="590" height="1278">
         <img src="/media/app/ia.webp" alt="" width="590" height="1278">
         <img src="/media/app/fiche.webp" alt="" width="590" height="1278">
@@ -228,10 +241,11 @@
   document.getElementById('deroule').hidden = android;
   document.getElementById('dans-appli').hidden = android || !appliSociale;
 </script>
+<script src="/theme/lenis/lenis.min.js"></script>
 <script src="/theme/gsap/gsap.min.js"></script>
 <script src="/theme/gsap/ScrollTrigger.min.js"></script>
 <script src="/theme/gsap/SplitText.min.js"></script>
 <script src="/theme/gsap/DrawSVGPlugin.min.js"></script>
-<script src="/vitrine.js?v=20261218-2030"></script>
+<script src="/vitrine.js?v=20261218-2105"></script>
 </body>
 </html>

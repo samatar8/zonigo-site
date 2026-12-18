@@ -13,6 +13,17 @@
   mm.add('(prefers-reduced-motion: no-preference)', function () {
     document.documentElement.classList.add('anime');
 
+    // Défilement adouci (Lenis) : à la molette ou au pavé tactile de l'ordinateur, la page glisse
+    // au lieu d'avancer par à-coups. Sur iPhone, le défilement naturel du téléphone est gardé.
+    var lenis = null;
+    if (window.Lenis) {
+      lenis = new Lenis({ lerp: 0.12, anchors: true });
+      lenis.on('scroll', ScrollTrigger.update);
+      var tic = function (temps) { lenis.raf(temps * 1000); };
+      gsap.ticker.add(tic);
+      gsap.ticker.lagSmoothing(0);
+    }
+
     haut();
     visite();
     reseau();
@@ -23,7 +34,10 @@
     reflets();
 
     // Quand on enlève les animations (réglage changé), on retire aussi la mise en page animée.
-    return function () { document.documentElement.classList.remove('anime'); };
+    return function () {
+      document.documentElement.classList.remove('anime');
+      if (lenis) { gsap.ticker.remove(tic); lenis.destroy(); }
+    };
   });
 
   // ---------- Haut de page : le plan de Paris se dessine, le titre monte mot par mot ----------
@@ -50,7 +64,7 @@
   // ---------- Visite : téléphone fixé, captures qui se remplacent après un « appui » ----------
   function visite() {
     var scene = document.querySelector('.scene');
-    var ecrans = gsap.utils.toArray('.ecran img');
+    var ecrans = gsap.utils.toArray('.contenu > img');
     var textes = gsap.utils.toArray('.etapes li');
     var appui = document.querySelector('.appui');
     var n = ecrans.length;
@@ -102,7 +116,7 @@
     ];
 
     gsap.set(ecrans.slice(1), { autoAlpha: 0 });
-    gsap.set(textes.slice(1), { autoAlpha: 0, y: 40 });
+    gsap.set(textes, { autoAlpha: 0, y: 40 });
     gsap.set('.route-faite', { drawSVG: '0% 0%' });
 
     // Voyage du téléphone : au chargement il est posé (de travers) à la place du petit téléphone du haut,
@@ -121,56 +135,111 @@
       scrollTrigger: { trigger: '#haut', start: 'top top', endTrigger: '.scene', end: 'top top', scrub: true, invalidateOnRefresh: true }
     });
 
-    var tl = gsap.timeline({
-      defaults: { ease: 'power2.inOut' },
-      scrollTrigger: { trigger: '.scene', start: 'top top', end: '+=' + (n * 110 + 240) + '%', pin: true, scrub: 0.7, anticipatePin: 1 },
-      onUpdate: majArrets
-    });
-    // Prologue : « Tu vas où ? » s'allume mot par mot sur le téléphone assombri,
-    // puis la réponse, puis « Ce que tu as dans l'app », et le téléphone se rallume.
-    var phrase = SplitText.create('#phrase', { type: 'words' });
-    gsap.set(['.prologue .reponse', '.prologue .titre-visite'], { autoAlpha: 0, y: 30 });
-    gsap.set('#phrase', { autoAlpha: 0 }); // caché pendant que le téléphone arrive du haut
-    gsap.set(textes[0], { autoAlpha: 0, y: 40 });
-    gsap.set('.route, .arret-route', { autoAlpha: 0 });
-    tl.to('.ecran', { opacity: 0.22, duration: 0.3 }, 0)
-      .to('#phrase', { autoAlpha: 1, duration: 0.2 }, 0)
-      .fromTo(phrase.words, { opacity: 0.14 }, { opacity: 1, stagger: 0.12, duration: 0.3, ease: 'none' }, 0.1)
-      .to('#phrase', { autoAlpha: 0, y: -40, duration: 0.35 }, '+=0.4')
-      .to('.prologue .reponse', { autoAlpha: 1, y: 0, duration: 0.35 }, '<0.15')
-      .to('.prologue .reponse', { autoAlpha: 0, y: -40, duration: 0.35 }, '+=0.5')
-      .to('.prologue .titre-visite', { autoAlpha: 1, y: 0, duration: 0.35 }, '<0.15')
-      .to('.prologue .titre-visite', { autoAlpha: 0, y: -40, duration: 0.35 }, '+=0.5')
-      .to('.ecran', { opacity: 1, duration: 0.4 }, '<')
-      .to('.route, .arret-route', { autoAlpha: 1, duration: 0.3 }, '<')
-      .to(textes[0], { autoAlpha: 1, y: 0, duration: 0.35 }, '<0.1');
-    var P = tl.duration(); // fin du prologue
-    var moments = [P + 0.38]; // moment où chaque arrêt s'allume dans le déroulé
-    tl.to('.route-faite', { drawSVG: '0% ' + (50 / n) + '%', duration: 0.4 }, P);
-    tl.to({}, { duration: 0.05 }, P + 1.35);
+    // Le déroulé complet (prologue puis les 5 écrans) est une seule timeline, en pause.
+    // Le défilement ne la « tire » pas image par image : il choisit seulement l'étape à montrer,
+    // et la timeline va jusqu'à cette étape à sa propre vitesse. Les transitions sont donc
+    // toujours entières et fluides, qu'on descende lentement ou d'un grand coup de doigt.
+    var tl = gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' }, onUpdate: majArrets });
 
+    // ---- Prologue : « Tu viens de déposer un client à Bercy… Tu vas où ? » ----
+    var debutPhrase = SplitText.create('.prologue .debut-phrase', { type: 'lines', mask: 'lines' });
+    var question = SplitText.create('.prologue .question', { type: 'words', mask: 'words' });
+    var reponse = SplitText.create('.prologue .reponse', { type: 'lines', mask: 'lines' });
+    gsap.set('.route, .arret-route', { autoAlpha: 0 });
+    gsap.set([debutPhrase.lines, question.words, reponse.lines], { yPercent: 110 });
+
+    // Le téléphone raconte la même scène que le texte : le plan de Bercy, puis la vraie carte
+    var ecranScene = scenePlan();
+
+    tl.addLabel('debut', 0)
+      .add(ecranScene.entree, 0)
+      .to(debutPhrase.lines, { yPercent: 0, duration: 0.6, stagger: 0.12, ease: 'power3.out' }, 0.15)
+      .to(debutPhrase.lines, { yPercent: -110, duration: 0.4, stagger: 0.05, ease: 'power2.in' }, 1.9)
+      .to(question.words, { yPercent: 0, duration: 0.55, stagger: 0.08, ease: 'back.out(1.6)' }, 2.3)
+      .add(ecranScene.autour, 2.9)
+      .to(question.words, { yPercent: -110, duration: 0.4, stagger: 0.04, ease: 'power2.in' }, 3.6)
+      .to(reponse.lines, { yPercent: 0, duration: 0.6, stagger: 0.1, ease: 'power3.out' }, 3.9)
+      .to(reponse.lines, { yPercent: -110, duration: 0.4, stagger: 0.05, ease: 'power2.in' }, 5.6)
+      .add(ecranScene.sortie, 5.6)
+      .to('.route, .arret-route', { autoAlpha: 1, duration: 0.5 }, 5.9)
+      .to(textes[0], { autoAlpha: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 6.0)
+      .to('.route-faite', { drawSVG: '0% ' + (50 / n) + '%', duration: 0.5 }, 6.0);
+    var moments = [6.4]; // moment où chaque arrêt de la route s'allume
+    tl.addLabel('e0', 6.6);
+
+    // ---- Les écrans : un appui, l'écran suivant arrive, le texte change, la route avance ----
     for (var k = 1; k < n; k++) {
       var p = appuis[k - 1];
-      var t = tl.duration();
-      // 1. le doigt appuie
+      var t = Math.max(tl.duration(), tl.labels['e' + (k - 1)]); // l'appui commence une fois l'étape d'avant posée
       tl.set(appui, { left: p.x + '%', top: p.y + '%' }, t)
         .fromTo(appui, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.18, ease: 'power1.out' }, t)
         .to(appui, { scale: 1.7, opacity: 0, duration: 0.3, ease: 'power1.out' }, t + 0.18);
-      // 2. l'écran suivant arrive, l'ancien s'efface
       transitions[k](t + 0.3);
-      // 3. le texte change, la route avance jusqu'à l'arrêt suivant
-      tl.to(textes[k - 1], { autoAlpha: 0, y: -40, duration: 0.35 }, t + 0.3)
+      tl.fromTo(textes[k - 1], { autoAlpha: 1, y: 0 }, { autoAlpha: 0, y: -40, duration: 0.35, immediateRender: false }, t + 0.3)
         .to(textes[k], { autoAlpha: 1, y: 0, duration: 0.4 }, t + 0.55)
         .to('.route-faite', { drawSVG: '0% ' + ((k + 0.5) * 100 / n) + '%', duration: 0.6 }, t + 0.3);
       moments.push(t + 0.88);
-      tl.to({}, { duration: 0.05 }, t + 2.25); // temps de lecture avant l'appui suivant
+      tl.addLabel('e' + k, t + 1);
     }
-    tl.to('.route-faite', { drawSVG: '0% 100%', duration: 0.4 });
+
+    // ---- Le défilement choisit l'étape ----
+    // Zone épinglée : un temps pour le prologue, puis un temps égal par écran.
+    var PROLOGUE = 130, ETAPE = 75; // en % de la hauteur de l'écran
+    var cible = 'debut', allerVers = null;
+    function aller(label) {
+      if (label === cible) return;
+      var depuis = tl.time(), vers = tl.labels[label];
+      cible = label;
+      if (allerVers) allerVers.kill();
+      // Le prologue se joue à sa vitesse normale ; entre deux écrans, au plus une seconde ;
+      // en remontant tout en haut, il se rembobine vite.
+      var duree = Math.abs(vers - depuis);
+      if (label === 'debut') duree = Math.min(duree, 0.8);
+      else if (label !== 'e0') duree = Math.min(duree, depuis < tl.labels.e0 ? 1.6 : 1); // on descend vite : on abrège
+      allerVers = tl.tweenTo(vers, { duration: duree, ease: 'none' });
+    }
+    function etape(self) {
+      if (self.scroll() < self.start + 2) return aller(self.scroll() < self.start - 5 ? 'debut' : 'e0');
+      var fait = (self.scroll() - self.start) / window.innerHeight * 100; // défilé depuis l'épinglage, en %
+      var k = fait < PROLOGUE ? 0 : Math.min(n - 1, 1 + Math.floor((fait - PROLOGUE) / ETAPE));
+      aller('e' + k);
+    }
+    ScrollTrigger.create({
+      trigger: scene, start: 'top top', end: '+=' + (PROLOGUE + (n - 1) * ETAPE + 40) + '%',
+      pin: true, anticipatePin: 1,
+      onUpdate: etape, onRefresh: etape,
+      onLeaveBack: function () { aller('debut'); }
+    });
 
     // Allume les arrêts déjà atteints (et les éteint quand on remonte)
     function majArrets() {
       var maintenant = tl.time();
       arrets.forEach(function (a, i) { a.classList.toggle('allume', maintenant >= moments[i]); });
+    }
+
+    // Le plan de Bercy se dessine dans l'écran, « Toi » au milieu, calme ;
+    // puis ce qui se passe autour s'allume, et le plan laisse place à la vraie carte.
+    function scenePlan() {
+      gsap.set('.plan-bercy', { autoAlpha: 0 });
+      gsap.set('.pb-rue', { drawSVG: '0%' });
+      gsap.set('.pb-seine', { drawSVG: '0%' });
+      gsap.set('.pb-parc, .pb-quartier', { autoAlpha: 0 });
+      gsap.set('.pb-toi, .pb-lieu', { scale: 0, transformOrigin: '50% 50%' });
+      gsap.set('.pb-lieu', { autoAlpha: 0 });
+      gsap.to('.pb-halo, .pb-onde', { scale: 2.2, opacity: 0, transformOrigin: '50% 50%', duration: 1.8, ease: 'sine.out', repeat: -1, stagger: 0.5 });
+      return {
+        entree: gsap.timeline()
+          .to('.plan-bercy', { autoAlpha: 1, duration: 0.4 })
+          .to('.pb-rue', { drawSVG: '100%', duration: 1.2, ease: 'power2.inOut' }, 0.1)
+          .to('.pb-seine', { drawSVG: '100%', duration: 1.3, ease: 'power2.inOut' }, 0.2)
+          .to('.pb-parc, .pb-quartier', { autoAlpha: 1, duration: 0.6 }, 0.7)
+          .to('.pb-toi', { scale: 1, duration: 0.5, ease: 'back.out(2.5)' }, 0.9),
+        autour: gsap.timeline()
+          .to('.pb-lieu', { autoAlpha: 1, scale: 1, duration: 0.5, stagger: 0.3, ease: 'back.out(2.2)' }, 0),
+        sortie: gsap.timeline()
+          .to('.plan-bercy', { autoAlpha: 0, scale: 1.25, duration: 0.8, ease: 'power2.inOut' }, 0)
+          .fromTo('.contenu > img:first-child', { scale: 0.92 }, { scale: 1, duration: 0.8, ease: 'power2.out', immediateRender: false }, 0)
+      };
     }
   }
 
