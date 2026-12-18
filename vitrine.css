@@ -237,7 +237,7 @@ html.anime .visite { padding-top:0; }
 .flou-note { color:var(--doux); font-size:.92rem; margin:0; }
 .flou-note::before { content:""; display:inline-block; width:.55rem; height:.55rem; border-radius:50%; background:var(--jaune); margin-right:.5rem; vertical-align:.08em; }
 /* Avec animations : la section se déroule sur place, un temps après l'autre */
-html.anime .flou { height:280vh; height:280svh; padding:0 1.25rem; }
+html.anime .flou { height:190vh; height:190svh; padding:0 1.25rem; }
 html.anime .flou-collant { position:sticky; top:0; height:100vh; height:100svh; align-content:center; }
 html.anime .flou-temps { position:relative; min-height:8.5rem; width:100%; }
 html.anime .flou-temps li { position:absolute; inset:0 0 auto 0; }
