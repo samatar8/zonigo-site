@@ -8,7 +8,11 @@
 <meta name="theme-color" content="#0A0F1E">
 <link rel="icon" href="/media/logo.png">
 <link rel="stylesheet" href="/vitrine.css">
-<!-- Page du lien des réseaux sociaux, version du 18/12/2026. Aucun cookie, aucune ressource extérieure.
+<!-- Page unique du site : un seul bouton vers le lien public TestFlight (version du 18/12/2026, 2e).
+     Apple affiche lui-même « installer TestFlight » puis « voir ZoniGo » ; le code DRV-RESEAU est
+     rempli d'office dans l'app (à partir de la version qui suit le 18/12/2026).
+     index.html est une copie exacte de ce fichier : modifier les deux ensemble.
+     La page qui présente l'app sera publiée plus tard (choix de Sam, 18/12/2026). Aucun cookie, aucune ressource extérieure.
      Le petit script du bas regarde seulement le téléphone utilisé (iPhone, Android, appli
      TikTok ou Instagram) pour afficher la bonne aide. Rien n'est envoyé nulle part.
      Code d'invitation commun aux réseaux : DRV-RESEAU (table codes_reseaux, plafonné). -->
@@ -29,7 +33,7 @@
   <!-- Ouvert depuis l'appli TikTok ou Instagram : leurs navigateurs bloquent souvent l'ouverture des apps. -->
   <div class="encadre" id="dans-appli" hidden>
     <strong>Ouvre d’abord cette page dans Safari.</strong>
-    <p>Touche les <b>•••</b> en haut à droite, puis «&nbsp;Ouvrir dans le navigateur&nbsp;». Sinon les boutons ci-dessous risquent de ne pas marcher.</p>
+    <p>Touche les <b>•••</b> en haut à droite, puis «&nbsp;Ouvrir dans le navigateur&nbsp;». Sinon le bouton ci-dessous risque de ne pas marcher.</p>
   </div>
   <div class="encadre" id="android" hidden>
     <strong>ZoniGo arrive bientôt sur Android.</strong>
@@ -38,60 +42,27 @@
 
   <div class="hero">
     <div>
-      <h1>Installe ZoniGo en 3&nbsp;gestes.</h1>
-      <p class="chapo">L’app des chauffeurs VTC et taxis d’Île-de-France. Gratuite, sur iPhone, et ton code d’invitation est déjà prêt.</p>
-      <div class="actions" id="commencer"><a class="bouton" href="#etapes">Commencer</a></div>
+      <h1>Installe ZoniGo.</h1>
+      <p class="chapo">L’app des chauffeurs VTC et taxis d’Île-de-France. Gratuite, sur iPhone.</p>
+      <div class="actions" id="installer"><a class="bouton" id="lien-test" href="#">Installer ZoniGo</a></div>
     </div>
-    <div class="tel">
-      <video id="tuto" src="/media/tutoriel.mp4" poster="/media/tutoriel-affiche.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Tutoriel de 15 secondes : installer ZoniGo en 3 gestes"></video>
-      <button class="lecture" id="lecture" type="button" aria-label="Mettre la vidéo en pause">❚❚</button>
+    <div id="deroule">
+      <h2 id="t-etapes">Ce qui va se passer</h2>
+      <ol class="trajet" aria-labelledby="t-etapes">
+        <li><span class="arret" aria-hidden="true">1</span><h3>Apple t’ouvre la page de ZoniGo</h3><p>Si tu n’as pas TestFlight, l’app gratuite d’Apple pour les versions de test, touche d’abord «&nbsp;Voir dans l’App Store&nbsp;» pour l’installer.</p></li>
+        <li><span class="arret" aria-hidden="true">2</span><h3>Installe ZoniGo dans TestFlight</h3><p>Touche «&nbsp;Voir dans TestFlight&nbsp;», puis «&nbsp;Accepter&nbsp;» et «&nbsp;Installer&nbsp;».</p></li>
+        <li><span class="arret" aria-hidden="true">3</span><h3>Ouvre ZoniGo</h3><p>Il ne reste que ton e-mail et ton pseudo.</p><p class="code">Si on te demande un code d’invitation, tape <strong>DRV-RESEAU</strong></p></li>
+      </ol>
     </div>
   </div>
 </header>
 
-<main class="bloc" id="etapes" tabindex="-1">
-  <h2 id="t-etapes">Trois gestes et tu y es</h2>
-  <ol class="trajet" id="liste-etapes" aria-labelledby="t-etapes">
-    <li>
-      <span class="arret" aria-hidden="true">1</span>
-      <h3>Installe TestFlight</h3>
-      <p>L’app gratuite d’Apple pour les apps en test. Installe-la, puis reviens ici.</p>
-      <a class="bouton bleu" href="https://apps.apple.com/fr/app/testflight/id899247664">Installer TestFlight</a>
-    </li>
-    <li>
-      <span class="arret" aria-hidden="true">2</span>
-      <h3>Installe ZoniGo</h3>
-      <p>TestFlight s’ouvre&nbsp;: touche «&nbsp;Accepter&nbsp;», puis «&nbsp;Installer&nbsp;». Reviens ensuite ici.</p>
-      <a class="bouton bleu" id="lien-test" href="#">Installer ZoniGo</a>
-    </li>
-    <li>
-      <span class="arret" aria-hidden="true">3</span>
-      <h3>Ouvre ZoniGo</h3>
-      <p>Ton code d’invitation est déjà rempli. Il ne reste que ton e-mail et ton pseudo.</p>
-      <a class="bouton" href="zonigo://?invitation=DRV-RESEAU">Ouvrir ZoniGo</a>
-      <p class="code">Si le code n’apparaît pas, tape <strong>DRV-RESEAU</strong></p>
-    </li>
-  </ol>
-</main>
 
 <footer>
   <a href="/confidentialite">Politique de confidentialité</a>
   <a href="/mentions-legales">Mentions légales</a>
   <a href="mailto:contact@zonigo.fr">contact@zonigo.fr</a>
 </footer>
-<script>
-  // Vidéo tutoriel : démarre seule sans le son, sauf si le téléphone demande moins d'animations.
-  // Le bouton permet toujours de la mettre en pause. Rien n'est enregistré ni envoyé.
-  (function () {
-    var v = document.getElementById('tuto'), b = document.getElementById('lecture');
-    if (!v || !b) return;
-    function maj() { var p = v.paused; b.textContent = p ? '▶' : '❚❚'; b.setAttribute('aria-label', p ? 'Lire la vidéo' : 'Mettre la vidéo en pause'); }
-    b.addEventListener('click', function () { if (v.paused) v.play(); else v.pause(); });
-    v.addEventListener('play', maj); v.addEventListener('pause', maj);
-    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { v.removeAttribute('autoplay'); v.pause(); }
-    maj();
-  })();
-</script>
 <script>
   // Lien public de test de ZoniGo dans TestFlight (App Store Connect, groupe « Chauffeurs testeurs »).
   var LIEN_TEST = 'https://testflight.apple.com/join/HsktbZSr';
@@ -102,10 +73,8 @@
   var android = /Android/i.test(ua);
   var appliSociale = /Instagram|FBAN|FBAV|musical_ly|BytedanceWebview|TikTok/i.test(ua);
   document.getElementById('android').hidden = !android;
-  document.getElementById('liste-etapes').hidden = android;
-  document.getElementById('t-etapes').hidden = android;
-  document.getElementById('commencer').hidden = android;
-  document.querySelector('.tel').hidden = android;
+  document.getElementById('installer').hidden = android;
+  document.getElementById('deroule').hidden = android;
   document.getElementById('dans-appli').hidden = android || !appliSociale;
 </script>
 </body>
