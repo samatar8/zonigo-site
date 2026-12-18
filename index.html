@@ -3,29 +3,82 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ZoniGo</title>
-<meta name="description" content="ZoniGo, l’app qui aide les chauffeurs VTC et taxis à savoir où se placer.">
-<style>
-  :root { color-scheme: light dark; --fond:#F3F6FE; --surface:#FFF; --bord:#B7C3E2; --texte:#131C36; --doux:#48537A; --accent:#2557D6; }
-  @media (prefers-color-scheme: dark) { :root { --fond:#0C1120; --surface:#151C33; --bord:#313C61; --texte:#E8ECFA; --doux:#A0AACB; --accent:#7FA6FF; } }
-  body { margin:0; background:var(--fond); color:var(--texte); font:1.0625rem/1.6 system-ui, -apple-system, sans-serif; }
-  main { max-width:42rem; margin:0 auto; padding:4rem 1.25rem; }
-  h1 { font-size:2.5rem; line-height:1.15; margin:0 0 .75rem; color:var(--accent); }
-  p { margin:.75rem 0; }
-  a { color:var(--accent); }
-  footer { margin-top:3rem; padding-top:1.25rem; border-top:1px solid var(--bord); color:var(--doux); }
-</style>
+<title>ZoniGo : la bonne zone, au bon moment</title>
+<meta name="description" content="ZoniGo, l’app des chauffeurs VTC et taxis d’Île-de-France. La bonne zone, au bon moment. Gratuite, sur invitation.">
+<meta name="theme-color" content="#0A0F1E">
+<link rel="icon" href="/media/logo.png">
+<link rel="stylesheet" href="/vitrine.css">
+<!-- Accueil de zonigo.fr, version du 18/12/2026. Aucun cookie, aucune ressource extérieure. -->
 </head>
 <body>
+<header class="haut">
+  <!-- Plan de Paris simplifié la nuit (dessin, pas une vraie carte) : rues, périphérique, Seine, deux zones -->
+  <svg class="plan" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <g fill="none" stroke="#18213F" stroke-width="1.5">
+      <path d="M0 130 L1200 70 M0 300 L1200 250 M0 470 L1200 430 M0 650 L1200 690 M150 0 L210 800 M420 0 L450 800 M700 0 L680 800 M960 0 L1010 800"/>
+    </g>
+    <ellipse cx="760" cy="390" rx="330" ry="250" fill="none" stroke="#22305F" stroke-width="3"/>
+    <path d="M0 360 C 220 300, 380 470, 600 400 S 950 290, 1200 380" fill="none" stroke="#1C3478" stroke-width="12" stroke-linecap="round" opacity=".75"/>
+    <circle cx="880" cy="320" r="70" fill="#FFC454" opacity=".08"/><circle cx="880" cy="320" r="7" fill="#FFC454" opacity=".8"/>
+    <circle cx="1060" cy="640" r="50" fill="#82A0FF" opacity=".08"/><circle cx="1060" cy="640" r="6" fill="#82A0FF" opacity=".8"/>
+  </svg>
+  <a class="entete" href="/"><img src="/media/logo.png" alt=""><span>ZoniGo</span></a>
+  <div class="hero">
+    <div>
+      <h1>La bonne zone, au bon moment.</h1>
+      <p class="chapo">L’app des chauffeurs VTC et taxis d’Île-de-France&nbsp;: la carte en direct, un conseil de l’IA en un appui, et tes collègues.</p>
+      <div class="actions">
+        <a class="bouton" href="/rejoindre">Installer ZoniGo</a>
+        <p class="petit">Gratuite, sur iPhone, sur invitation.</p>
+      </div>
+    </div>
+    <div class="tel">
+      <video id="tuto" src="/media/tutoriel.mp4" poster="/media/tutoriel-affiche.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Tutoriel de 15 secondes : installer ZoniGo en 3 gestes"></video>
+      <button class="lecture" id="lecture" type="button" aria-label="Mettre la vidéo en pause">❚❚</button>
+    </div>
+  </div>
+</header>
+
 <main>
-<h1>ZoniGo</h1>
-<p>L’app qui aide les chauffeurs VTC et taxis à savoir où se placer en Île-de-France.</p>
-<p>Elle est en cours de test, sur invitation.</p>
-<footer>
-<p><a href="/confidentialite">Politique de confidentialité</a></p>
-<p><a href="/mentions-legales">Mentions légales</a></p>
-<p>Contact : <a href="mailto:contact@zonigo.fr">contact@zonigo.fr</a></p>
-</footer>
+<section class="bloc" aria-labelledby="t-app">
+  <h2 id="t-app">Ce que tu vois dans l’app</h2>
+  <div class="ecrans">
+    <div class="ecran">
+      <img src="/media/app-carte.jpg" width="393" height="852" alt="La carte de ZoniGo avec deux collègues et le bouton ZoniGo IA" loading="lazy">
+      <div><h3>La carte en direct</h3><p>Gares, aéroports, événements, pannes, pluie&nbsp;: tout ce qui peut faire bouger la demande, au même endroit. Et tes collègues, à peu près là où ils sont.</p></div>
+    </div>
+    <div class="ecran">
+      <img src="/media/app-lieu.jpg" width="393" height="852" alt="La fiche d’un concert à l’Accor Arena avec l’heure de sortie estimée" loading="lazy">
+      <div><h3>Chaque lieu vu par un chauffeur</h3><p>L’heure de sortie estimée, où te placer, comment les gens repartent. Et quand ça ne vaut pas le déplacement, la fiche le dit.</p></div>
+    </div>
+  </div>
+  <p class="note">Captures d’une scène de démonstration, avec des données d’exemple.</p>
+</section>
+
+<section class="bloc appel" aria-labelledby="t-appel">
+  <h2 id="t-appel">Prêt à essayer&nbsp;?</h2>
+  <a class="bouton" href="/rejoindre">Installer ZoniGo</a>
+  <p class="petit">Trois gestes sur ton iPhone, le code d’invitation est déjà rempli.</p>
+</section>
 </main>
+
+<footer>
+  <a href="/confidentialite">Politique de confidentialité</a>
+  <a href="/mentions-legales">Mentions légales</a>
+  <a href="mailto:contact@zonigo.fr">contact@zonigo.fr</a>
+</footer>
+<script>
+  // Vidéo tutoriel : démarre seule sans le son, sauf si le téléphone demande moins d'animations.
+  // Le bouton permet toujours de la mettre en pause. Rien n'est enregistré ni envoyé.
+  (function () {
+    var v = document.getElementById('tuto'), b = document.getElementById('lecture');
+    if (!v || !b) return;
+    function maj() { var p = v.paused; b.textContent = p ? '▶' : '❚❚'; b.setAttribute('aria-label', p ? 'Lire la vidéo' : 'Mettre la vidéo en pause'); }
+    b.addEventListener('click', function () { if (v.paused) v.play(); else v.pause(); });
+    v.addEventListener('play', maj); v.addEventListener('pause', maj);
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { v.removeAttribute('autoplay'); v.pause(); }
+    maj();
+  })();
+</script>
 </body>
 </html>

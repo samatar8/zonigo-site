@@ -4,79 +4,94 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rejoindre ZoniGo</title>
-<meta name="description" content="ZoniGo, l’app des chauffeurs VTC et taxis d’Île-de-France. La bonne zone, au bon moment. Sur invitation.">
-<!-- Page du lien des réseaux sociaux (18/12/2026). Aucun cookie, aucune ressource extérieure.
+<meta name="description" content="ZoniGo, l’app des chauffeurs VTC et taxis d’Île-de-France. La bonne zone, au bon moment. Gratuite, sur invitation.">
+<meta name="theme-color" content="#0A0F1E">
+<link rel="icon" href="/media/logo.png">
+<link rel="stylesheet" href="/vitrine.css">
+<!-- Page du lien des réseaux sociaux, version du 18/12/2026. Aucun cookie, aucune ressource extérieure.
      Le petit script du bas regarde seulement le téléphone utilisé (iPhone, Android, appli
      TikTok ou Instagram) pour afficher la bonne aide. Rien n'est envoyé nulle part.
      Code d'invitation commun aux réseaux : DRV-RESEAU (table codes_reseaux, plafonné). -->
-<style>
-  :root { color-scheme: light dark; --fond:#F3F6FE; --surface:#FFF; --bord:#B7C3E2; --texte:#131C36; --doux:#48537A; --accent:#2557D6; --sur-accent:#FFF; --alerte:#8A5A00; --fond-alerte:#FFF4DC; }
-  @media (prefers-color-scheme: dark) { :root { --fond:#0C1120; --surface:#151C33; --bord:#313C61; --texte:#E8ECFA; --doux:#A0AACB; --accent:#7FA6FF; --sur-accent:#0C1120; --alerte:#FFC454; --fond-alerte:#2A2414; } }
-  [hidden] { display:none !important; }
-  *, *::before, *::after { box-sizing:border-box; }
-  body { margin:0; background:var(--fond); color:var(--texte); font:1.0625rem/1.6 system-ui, -apple-system, sans-serif; }
-  main { max-width:32rem; margin:0 auto; padding:2.25rem 1.25rem 4rem; }
-  h1 { font-size:2rem; line-height:1.2; margin:.25rem 0 .4rem; text-wrap:balance; }
-  h2 { font-size:1.2rem; line-height:1.35; margin:0; display:flex; align-items:center; gap:.6rem; }
-  p { margin:.35rem 0 0; }
-  a { color:var(--accent); }
-  .marque { color:var(--accent); font-weight:800; margin:0; font-size:1.15rem; }
-  .doux { color:var(--doux); }
-  .encadre { background:var(--fond-alerte); color:var(--texte); border:1px solid var(--alerte); border-radius:1rem; padding:1rem; margin:1.5rem 0 0; }
-  .encadre strong { color:var(--alerte); }
-  ol { list-style:none; margin:2rem 0 0; padding:0; display:grid; gap:1.25rem; }
-  li { background:var(--surface); border:1px solid var(--bord); border-radius:1.25rem; padding:1.1rem 1rem 1.2rem; }
-  .num { flex:none; display:inline-flex; align-items:center; justify-content:center; width:2rem; height:2rem; border-radius:50%; background:var(--accent); color:var(--sur-accent); font-size:1rem; font-weight:800; }
-  .bouton { display:flex; align-items:center; justify-content:center; min-height:3.5rem; margin-top:.9rem; padding:0 1rem; border-radius:1rem; background:var(--accent); color:var(--sur-accent); font-weight:700; font-size:1.125rem; text-decoration:none; border:0; width:100%; font-family:inherit; cursor:pointer; }
-  .code { margin-top:.8rem; text-align:center; }
-  .code strong { display:block; font-size:1.6rem; letter-spacing:.08em; -webkit-user-select:all; user-select:all; }
-  footer { margin-top:3rem; padding-top:1.25rem; border-top:1px solid var(--bord); }
-</style>
 </head>
 <body>
-<main>
-<p class="marque">ZoniGo</p>
-<h1>La bonne zone, au bon moment</h1>
-<p class="doux">L’app des chauffeurs VTC et taxis d’Île-de-France : carte en direct, conseil de l’IA en un appui, et tes collègues. Gratuite, sur invitation, sur iPhone pour l’instant.</p>
+<header class="haut">
+  <!-- Plan de Paris simplifié la nuit (dessin, pas une vraie carte) : rues, périphérique, Seine, deux zones -->
+  <svg class="plan" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <g fill="none" stroke="#18213F" stroke-width="1.5">
+      <path d="M0 130 L1200 70 M0 300 L1200 250 M0 470 L1200 430 M0 650 L1200 690 M150 0 L210 800 M420 0 L450 800 M700 0 L680 800 M960 0 L1010 800"/>
+    </g>
+    <ellipse cx="760" cy="390" rx="330" ry="250" fill="none" stroke="#22305F" stroke-width="3"/>
+    <path d="M0 360 C 220 300, 380 470, 600 400 S 950 290, 1200 380" fill="none" stroke="#1C3478" stroke-width="12" stroke-linecap="round" opacity=".75"/>
+    <circle cx="880" cy="320" r="70" fill="#FFC454" opacity=".08"/><circle cx="880" cy="320" r="7" fill="#FFC454" opacity=".8"/>
+    <circle cx="1060" cy="640" r="50" fill="#82A0FF" opacity=".08"/><circle cx="1060" cy="640" r="6" fill="#82A0FF" opacity=".8"/>
+  </svg>
+  <a class="entete" href="/"><img src="/media/logo.png" alt=""><span>ZoniGo</span></a>
+  <!-- Ouvert depuis l'appli TikTok ou Instagram : leurs navigateurs bloquent souvent l'ouverture des apps. -->
+  <div class="encadre" id="dans-appli" hidden>
+    <strong>Ouvre d’abord cette page dans Safari.</strong>
+    <p>Touche les <b>•••</b> en haut à droite, puis «&nbsp;Ouvrir dans le navigateur&nbsp;». Sinon les boutons ci-dessous risquent de ne pas marcher.</p>
+  </div>
+  <div class="encadre" id="android" hidden>
+    <strong>ZoniGo arrive bientôt sur Android.</strong>
+    <p>Pour l’instant, l’app est seulement sur iPhone. Suis-nous pour savoir quand elle sort.</p>
+  </div>
 
-<!-- Ouvert depuis l'appli TikTok ou Instagram : leurs navigateurs bloquent souvent l'ouverture des apps. -->
-<div class="encadre" id="dans-appli" hidden>
-  <strong>Ouvre d’abord cette page dans Safari.</strong>
-  <p>Touche les <b>•••</b> en haut à droite, puis «&nbsp;Ouvrir dans le navigateur&nbsp;». Sinon les boutons ci-dessous risquent de ne pas marcher.</p>
-</div>
-
-<div class="encadre" id="android" hidden>
-  <strong>ZoniGo arrive bientôt sur Android.</strong>
-  <p>Pour l’instant, l’app est seulement sur iPhone. Suis-nous pour savoir quand elle sort.</p>
-</div>
-
-<ol id="etapes">
-  <li>
-    <h2><span class="num">1</span>Installe TestFlight</h2>
-    <p class="doux">L’app gratuite d’Apple pour les apps en test. Installe-la puis reviens ici.</p>
-    <a class="bouton" href="https://apps.apple.com/fr/app/testflight/id899247664">Installer TestFlight</a>
-  </li>
-  <li>
-    <h2><span class="num">2</span>Installe ZoniGo</h2>
-    <p class="doux">TestFlight s’ouvre : touche «&nbsp;Accepter&nbsp;», puis «&nbsp;Installer&nbsp;». Reviens ensuite ici.</p>
-    <a class="bouton" id="lien-test" href="#">Installer ZoniGo</a>
-  </li>
-  <li>
-    <h2><span class="num">3</span>Ouvre ZoniGo</h2>
-    <p class="doux">Ton code d’invitation sera déjà rempli. Il ne reste que ton e-mail et ton pseudo.</p>
-    <a class="bouton" href="zonigo://?invitation=DRV-RESEAU">Ouvrir ZoniGo</a>
-    <div class="code">
-      <span class="doux">Si le code n’apparaît pas, tape :</span>
-      <strong>DRV-RESEAU</strong>
+  <div class="hero">
+    <div>
+      <h1>Installe ZoniGo en 3&nbsp;gestes.</h1>
+      <p class="chapo">L’app des chauffeurs VTC et taxis d’Île-de-France. Gratuite, sur iPhone, et ton code d’invitation est déjà prêt.</p>
+      <div class="actions" id="commencer"><a class="bouton" href="#etapes">Commencer</a></div>
     </div>
-  </li>
-</ol>
+    <div class="tel">
+      <video id="tuto" src="/media/tutoriel.mp4" poster="/media/tutoriel-affiche.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Tutoriel de 15 secondes : installer ZoniGo en 3 gestes"></video>
+      <button class="lecture" id="lecture" type="button" aria-label="Mettre la vidéo en pause">❚❚</button>
+    </div>
+  </div>
+</header>
+
+<main class="bloc" id="etapes" tabindex="-1">
+  <h2 id="t-etapes">Trois gestes et tu y es</h2>
+  <ol class="trajet" id="liste-etapes" aria-labelledby="t-etapes">
+    <li>
+      <span class="arret" aria-hidden="true">1</span>
+      <h3>Installe TestFlight</h3>
+      <p>L’app gratuite d’Apple pour les apps en test. Installe-la, puis reviens ici.</p>
+      <a class="bouton bleu" href="https://apps.apple.com/fr/app/testflight/id899247664">Installer TestFlight</a>
+    </li>
+    <li>
+      <span class="arret" aria-hidden="true">2</span>
+      <h3>Installe ZoniGo</h3>
+      <p>TestFlight s’ouvre&nbsp;: touche «&nbsp;Accepter&nbsp;», puis «&nbsp;Installer&nbsp;». Reviens ensuite ici.</p>
+      <a class="bouton bleu" id="lien-test" href="#">Installer ZoniGo</a>
+    </li>
+    <li>
+      <span class="arret" aria-hidden="true">3</span>
+      <h3>Ouvre ZoniGo</h3>
+      <p>Ton code d’invitation est déjà rempli. Il ne reste que ton e-mail et ton pseudo.</p>
+      <a class="bouton" href="zonigo://?invitation=DRV-RESEAU">Ouvrir ZoniGo</a>
+      <p class="code">Si le code n’apparaît pas, tape <strong>DRV-RESEAU</strong></p>
+    </li>
+  </ol>
+</main>
 
 <footer>
-<p><a href="/confidentialite">Politique de confidentialité</a> · <a href="/mentions-legales">Mentions légales</a></p>
-<p class="doux">Contact : <a href="mailto:contact@zonigo.fr">contact@zonigo.fr</a></p>
+  <a href="/confidentialite">Politique de confidentialité</a>
+  <a href="/mentions-legales">Mentions légales</a>
+  <a href="mailto:contact@zonigo.fr">contact@zonigo.fr</a>
 </footer>
-</main>
+<script>
+  // Vidéo tutoriel : démarre seule sans le son, sauf si le téléphone demande moins d'animations.
+  // Le bouton permet toujours de la mettre en pause. Rien n'est enregistré ni envoyé.
+  (function () {
+    var v = document.getElementById('tuto'), b = document.getElementById('lecture');
+    if (!v || !b) return;
+    function maj() { var p = v.paused; b.textContent = p ? '▶' : '❚❚'; b.setAttribute('aria-label', p ? 'Lire la vidéo' : 'Mettre la vidéo en pause'); }
+    b.addEventListener('click', function () { if (v.paused) v.play(); else v.pause(); });
+    v.addEventListener('play', maj); v.addEventListener('pause', maj);
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { v.removeAttribute('autoplay'); v.pause(); }
+    maj();
+  })();
+</script>
 <script>
   // Lien public de test de ZoniGo dans TestFlight (App Store Connect, groupe « Chauffeurs testeurs »).
   var LIEN_TEST = 'https://testflight.apple.com/join/HsktbZSr';
@@ -87,7 +102,10 @@
   var android = /Android/i.test(ua);
   var appliSociale = /Instagram|FBAN|FBAV|musical_ly|BytedanceWebview|TikTok/i.test(ua);
   document.getElementById('android').hidden = !android;
-  document.getElementById('etapes').hidden = android;
+  document.getElementById('liste-etapes').hidden = android;
+  document.getElementById('t-etapes').hidden = android;
+  document.getElementById('commencer').hidden = android;
+  document.querySelector('.tel').hidden = android;
   document.getElementById('dans-appli').hidden = android || !appliSociale;
 </script>
 </body>
