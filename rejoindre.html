@@ -51,27 +51,26 @@
     <!-- Sur ordinateur seulement : la carte de l'app à côté du titre -->
     <div class="hero-tel" aria-hidden="true"><img src="/media/app/carte.webp" alt="" width="590" height="1278"></div>
   </div>
-  <a class="decouvrir" href="#probleme">Découvre l’app<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  <a class="decouvrir" href="#visite">Découvre l’app<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
 </header>
 
 <main>
-<!-- Le problème de départ du chauffeur : les mots s'allument au défilement -->
-<section class="probleme" id="probleme">
-  <p class="grand" id="phrase">Tu viens de déposer un client à Bercy. Le quartier est calme. Tu vas où&nbsp;?</p>
-  <p class="reponse">ZoniGo te montre ce qui se passe autour de toi, en direct.</p>
-</section>
-
-<!-- Visite de l'app : sans animation, c'est une simple liste (capture + texte).
+<!-- Visite de l'app, précédée du « Tu vas où ? » : sans animation, c'est une simple liste (capture + texte).
      Avec animation, le téléphone reste à l'écran, les captures se remplacent après un « appui »
      et la route jaune avance d'un arrêt à chaque fonction. -->
 <section class="visite" id="visite" aria-labelledby="t-visite">
-  <h2 id="t-visite" class="titre-visite">Ce que tu as dans l’app</h2>
   <div class="scene">
+    <!-- Prologue : le problème du chauffeur, écrit par-dessus le téléphone assombri, puis la visite commence -->
+    <div class="prologue" id="probleme">
+      <p class="grand" id="phrase">Tu viens de déposer un client à Bercy. Le quartier est calme. Tu vas où&nbsp;?</p>
+      <p class="reponse">ZoniGo te montre ce qui se passe autour de toi, en direct.</p>
+      <h2 id="t-visite" class="titre-visite">Ce que tu as dans l’app</h2>
+    </div>
     <svg class="route" viewBox="0 0 20 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <line class="route-fond" x1="10" y1="0" x2="10" y2="1000"/>
       <line class="route-faite" x1="10" y1="0" x2="10" y2="1000"/>
     </svg>
-    <div class="telephone" aria-hidden="true">
+    <div class="tel-place"><div class="telephone" aria-hidden="true">
       <div class="ecran"><div class="contenu">
         <img src="/media/app/carte.webp" alt="" width="590" height="1278">
         <img src="/media/app/ia.webp" alt="" width="590" height="1278">
@@ -80,7 +79,7 @@
         <img src="/media/app/collegues.webp" alt="" width="590" height="1278">
         <span class="appui"></span>
       </div></div>
-    </div>
+    </div></div>
     <ol class="etapes">
       <li>
         <img class="capture" src="/media/app/carte.webp" alt="La carte de ZoniGo autour de Bastille, avec gares, concerts et collègues" width="590" height="1278" loading="lazy">
@@ -144,21 +143,39 @@
   </ul>
 </section>
 
-<!-- Position approximative : le point précis devient une zone floue au défilement -->
+<!-- Position floue, en trois temps au défilement : ce que tu vois (au mètre), ce que voient
+     tes collègues (une zone d'environ 1 km), hors ligne (plus rien). Plan dessiné, pas une vraie carte. -->
 <section class="flou" aria-labelledby="t-flou">
-  <div class="flou-dessin" aria-hidden="true">
-    <svg viewBox="0 0 300 300" focusable="false">
-      <defs><filter id="brouille"><feGaussianBlur stdDeviation="10"/></filter></defs>
-      <g class="quadrillage" stroke="#18213F" stroke-width="1.5"><path d="M0 60H300M0 150H300M0 240H300M60 0V300M150 0V300M240 0V300"/></g>
-      <circle class="zone" cx="150" cy="150" r="110" fill="#82A0FF" opacity=".22" filter="url(#brouille)"/>
-      <circle class="zone-bord" cx="150" cy="150" r="110" fill="none" stroke="#82A0FF" stroke-width="2" stroke-dasharray="6 7"/>
-      <circle class="point" cx="150" cy="150" r="9" fill="#82A0FF"/>
-    </svg>
-    <span class="km">≈ 1 km</span>
-  </div>
-  <div>
+  <div class="flou-collant">
     <h2 id="t-flou">Ta position reste floue</h2>
-    <p>Tes collègues te voient à environ 1&nbsp;km près, jamais au mètre. Ta position n’est envoyée à aucun service extérieur. Et tu passes hors ligne quand tu veux.</p>
+    <div class="flou-dessin" aria-hidden="true">
+      <svg viewBox="0 0 320 320" focusable="false">
+        <defs><filter id="brouille" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+        <g stroke="#1B2547" stroke-width="7" stroke-linecap="round" fill="none"><path d="M-10 70 L330 52M-10 255 L330 275M60 -10 L82 330M250 -10 L236 330"/></g>
+        <g stroke="#151D3A" stroke-width="3" fill="none"><path d="M-10 120 L330 110M-10 200 L330 214M130 -10 L140 330M190 -10 L196 330M20 150 L300 165"/></g>
+        <path d="M-10 236 C 70 200, 140 260, 210 226 S 300 196, 330 214" stroke="#1C3478" stroke-width="12" stroke-linecap="round" fill="none" opacity=".8"/>
+        <g class="zone">
+          <circle cx="166" cy="150" r="112" fill="#82A0FF" opacity=".2" filter="url(#brouille)"/>
+          <circle class="zone-bord" cx="166" cy="150" r="112" fill="none" stroke="#82A0FF" stroke-width="2" stroke-dasharray="6 7"/>
+          <g class="regle"><path d="M54 150 H278" stroke="#FFC454" stroke-width="2"/><path d="M54 142 V158 M278 142 V158" stroke="#FFC454" stroke-width="2"/>
+            <rect x="136" y="160" width="60" height="22" rx="11" fill="#0A0F1E" stroke="#FFC454"/><text x="166" y="175.5" text-anchor="middle" font-size="12" font-weight="800" fill="#FFC454">≈ 1 km</text></g>
+          <g class="pseudo"><circle cx="166" cy="96" r="17" fill="#0A0F1E" stroke="#82A0FF" stroke-width="3" opacity=".9"/><text x="166" y="103" text-anchor="middle" font-size="18">🦁</text>
+            <rect x="140" y="116" width="52" height="18" rx="9" fill="#0A0F1E" stroke="#26315A"/><text x="166" y="129" text-anchor="middle" font-size="11" font-weight="700" fill="#EEF1FB">Nova</text></g>
+        </g>
+        <g class="moi">
+          <circle class="moi-onde" cx="148" cy="168" r="22" fill="none" stroke="#82A0FF" stroke-width="2"/>
+          <circle cx="148" cy="168" r="22" fill="#82A0FF"/><circle cx="148" cy="168" r="22" fill="none" stroke="#EEF1FB" stroke-width="3"/>
+          <text x="148" y="176.5" text-anchor="middle" font-size="22">🦁</text>
+        </g>
+      </svg>
+      <div class="interrupteur"><span class="etats"><span class="etat-on">En ligne</span><span class="etat-off">Hors ligne</span></span><span class="bascule"><span class="rond"></span></span></div>
+    </div>
+    <ol class="flou-temps">
+      <li><b>Toi, tu te vois au mètre près.</b> Ton icône suit ta voiture sur la carte.</li>
+      <li><b>Tes collègues voient une zone d’environ 1&nbsp;km.</b> Ton icône et ton pseudo, jamais ta position exacte. Les autres chauffeurs ne te voient pas.</li>
+      <li><b>Hors ligne, personne ne te voit.</b> Un geste dans Profil et paramètres, et ta position est effacée.</li>
+    </ol>
+    <p class="flou-note">Ta position n’est envoyée à aucun service extérieur.</p>
   </div>
 </section>
 

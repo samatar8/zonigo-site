@@ -81,7 +81,7 @@ footer { max-width:70.5rem; margin:0 auto; padding:2rem 1.25rem 3rem; border-top
 .decouvrir svg { width:1.5rem; height:1.5rem; color:var(--jaune); }
 
 /* ---------- Le problème du chauffeur ---------- */
-.probleme { max-width:68rem; margin:0 auto; padding:5rem 1.25rem 4rem; }
+.prologue { padding:2rem 0 3rem; }
 .grand { font-weight:800; font-size:clamp(2rem, 7.4vw, 4.2rem); line-height:1.08; letter-spacing:-.02em; margin:0; max-width:18ch; text-wrap:balance; }
 .reponse { color:var(--doux); font-size:1.2rem; margin:1.6rem 0 0; max-width:30rem; }
 .reponse::before { content:""; display:inline-block; width:.7rem; height:.7rem; border-radius:50%; background:var(--jaune); margin-right:.6rem; vertical-align:.05em; }
@@ -120,7 +120,8 @@ html.anime .etapes h3 { font-size:1.3rem; }
 html.anime .etapes p { font-size:.98rem; line-height:1.45; margin-top:.25rem; }
 @media (min-width:52rem) {
   html.anime .scene { grid-template-rows:auto; grid-template-columns:1fr auto; column-gap:4rem; padding-left:3rem; }
-  html.anime .telephone { height:min(78svh, 44rem); grid-column:2; grid-row:1; }
+  html.anime .telephone { height:min(78svh, 44rem); }
+  html.anime .tel-place { grid-column:2; grid-row:1; }
   html.anime .etapes { grid-column:1; grid-row:1; margin:0; }
   html.anime .etapes h3 { font-size:2.2rem; }
   html.anime .etapes p { font-size:1.2rem; }
@@ -134,14 +135,6 @@ html.anime .etapes p { font-size:.98rem; line-height:1.45; margin-top:.25rem; }
 .pastilles li:nth-child(3n+2) svg { stroke:var(--jaune); }
 .pastilles span { color:var(--doux); font-size:.95rem; line-height:1.4; }
 .pastilles b { display:block; color:var(--texte); font-size:1.05rem; }
-
-/* ---------- Position floue ---------- */
-.flou { max-width:68rem; margin:0 auto; padding:4rem 1.25rem; display:grid; gap:2rem; align-items:center; }
-.flou p { color:var(--doux); max-width:30rem; margin:0; }
-.flou-dessin { position:relative; width:min(18rem, 80vw); }
-.flou-dessin svg { width:100%; display:block; }
-.km { position:absolute; right:0; top:.6rem; font-weight:800; color:var(--bleu); }
-@media (min-width:52rem) { .flou { grid-template-columns:auto 1fr; gap:4rem; } }
 
 /* ---------- Arrivée ---------- */
 .arrivee { max-width:68rem; margin:0 auto; padding:1rem 1.25rem 5rem; text-align:center; }
@@ -218,3 +211,43 @@ h1#titre { font-size:clamp(3rem, 13vw, 5.6rem); max-width:11ch; }
   .hero-tel { height:min(54svh, 28rem); margin-bottom:-14svh; }
 }
 @media (max-width:51.99rem) { .entete { justify-content:center; } }
+
+
+/* ---------- 3e retouche (18/12/2026) ---------- */
+/* Avec animations, le téléphone du haut n'est qu'un emplacement : c'est le téléphone
+   de la visite qui s'y pose au chargement, puis glisse et se redresse jusqu'à la visite. */
+html.anime .hero-tel { visibility:hidden; }
+html.anime .visite { position:relative; z-index:3; }
+html.anime .visite { padding-top:0; }
+
+/* Position floue : un plan, ton icône, la zone vue par tes collègues, l'interrupteur */
+.flou { max-width:68rem; margin:0 auto; padding:4rem 1.25rem; }
+.flou-collant { display:grid; gap:1.4rem; justify-items:center; text-align:center; }
+.flou h2 { margin:0; }
+.flou-dessin { position:relative; width:min(20rem, 82vw); }
+.flou-dessin svg { width:100%; display:block; border-radius:1.6rem; background:#0D1328; border:1px solid var(--trait); }
+.flou-dessin text { font-family:Jakarta, system-ui, sans-serif; }
+.interrupteur { position:absolute; left:50%; bottom:-1.1rem; transform:translateX(-50%); display:flex; align-items:center; gap:.6rem; padding:.45rem .6rem .45rem 1rem; border-radius:2rem; background:#141B36; border:1px solid var(--trait); font-weight:700; font-size:.95rem; white-space:nowrap; }
+.bascule { position:relative; width:2.9rem; height:1.7rem; border-radius:1rem; background:#3DDC84; }
+.rond { position:absolute; top:.2rem; left:1.4rem; width:1.3rem; height:1.3rem; border-radius:50%; background:#fff; }
+.flou-temps { list-style:none; margin:1.2rem 0 0; padding:0; max-width:30rem; display:grid; gap:1rem; color:var(--doux); }
+.flou-temps b { display:block; color:var(--texte); font-size:1.15rem; }
+.flou-note { color:var(--doux); font-size:.92rem; margin:0; }
+.flou-note::before { content:""; display:inline-block; width:.55rem; height:.55rem; border-radius:50%; background:var(--jaune); margin-right:.5rem; vertical-align:.08em; }
+/* Avec animations : la section se déroule sur place, un temps après l'autre */
+html.anime .flou { height:280vh; height:280svh; padding:0 1.25rem; }
+html.anime .flou-collant { position:sticky; top:0; height:100vh; height:100svh; align-content:center; }
+html.anime .flou-temps { position:relative; min-height:8.5rem; width:100%; }
+html.anime .flou-temps li { position:absolute; inset:0 0 auto 0; }
+.etats { display:grid; }
+.etats > span { grid-area:1/1; text-align:right; }
+.etat-off { visibility:hidden; }
+
+/* Prologue de la visite : par-dessus le téléphone assombri (avec animations) */
+html.anime .prologue { position:absolute; inset:0; z-index:4; display:grid; align-content:center; padding:0 1.25rem 0 0; pointer-events:none; }
+html.anime .prologue > * { grid-area:1/1; }
+html.anime .prologue .grand { font-size:clamp(2.2rem, 9vw, 4.2rem); text-shadow:0 2px 24px #0A0F1E; }
+html.anime .prologue .reponse { font-size:1.6rem; font-weight:800; color:var(--texte); margin:0; max-width:20ch; text-shadow:0 2px 24px #0A0F1E; }
+html.anime .prologue .reponse::before { display:none; }
+html.anime .prologue .titre-visite { font-size:clamp(2.2rem, 9vw, 3.6rem); margin:0; text-shadow:0 2px 24px #0A0F1E; }
+@media (min-width:52rem) { html.anime .prologue { padding-left:3rem; } }

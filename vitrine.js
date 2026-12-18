@@ -12,7 +12,6 @@
     document.documentElement.classList.add('anime');
 
     haut();
-    probleme();
     visite();
     reseau();
     surveille();
@@ -35,27 +34,15 @@
       .from(titre.words, { yPercent: 110, duration: 0.8, stagger: 0.09 }, 0.2)
       .from('#installer .bouton', { scale: 0.6, autoAlpha: 0, duration: 0.8, ease: 'back.out(2.2)' }, 0.8)
       .from('.haut .test', { y: 14, autoAlpha: 0, duration: 0.6 }, 1.05)
-      .from('.hero-tel', { y: 120, rotate: 14, autoAlpha: 0, duration: 1.2, ease: 'power3.out' }, 0.5)
+      .from('.telephone .ecran', { autoAlpha: 0, scale: 0.9, duration: 1, ease: 'power3.out' }, 0.5)
       .from('.decouvrir', { autoAlpha: 0, duration: 0.6 }, 1.4);
 
-    // Sur ordinateur, le téléphone du haut flotte doucement
-    gsap.to('.hero-tel', { y: -14, duration: 2.6, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: 1.7 });
     // Les deux zones « respirent » sur le plan, comme sur la carte de l'app
     gsap.to('.plan .halo', { scale: 2.4, opacity: 0, transformOrigin: '50% 50%', duration: 2.4, ease: 'sine.out', repeat: -1, stagger: 1.2 });
     // La flèche « Découvre l'app » fait signe de descendre
     gsap.to('.decouvrir svg', { y: 7, duration: 0.8, ease: 'sine.inOut', yoyo: true, repeat: -1 });
     // Le plan s'éloigne doucement quand on descend
     gsap.to('.plan', { yPercent: 18, scale: 1.08, ease: 'none', scrollTrigger: { trigger: '#haut', start: 'top top', end: 'bottom top', scrub: true } });
-  }
-
-  // ---------- « Tu vas où ? » : les mots s'allument au rythme du doigt ----------
-  function probleme() {
-    var phrase = SplitText.create('#phrase', { type: 'words' });
-    gsap.fromTo(phrase.words, { opacity: 0.14 }, {
-      opacity: 1, stagger: 0.1, ease: 'none',
-      scrollTrigger: { trigger: '#phrase', start: 'top 80%', end: 'bottom 45%', scrub: true }
-    });
-    gsap.from('.reponse', { y: 30, autoAlpha: 0, duration: 0.8, ease: 'power3.out', scrollTrigger: { trigger: '.reponse', start: 'top 88%' } });
   }
 
   // ---------- Visite : téléphone fixé, captures qui se remplacent après un « appui » ----------
@@ -116,20 +103,49 @@
     gsap.set(textes.slice(1), { autoAlpha: 0, y: 40 });
     gsap.set('.route-faite', { drawSVG: '0% 0%' });
 
-    // Le téléphone se redresse en arrivant
-    gsap.from('.telephone', {
-      rotateX: 28, rotateZ: -6, scale: 0.82, y: 80, transformPerspective: 1000, ease: 'power2.out',
-      scrollTrigger: { trigger: '.visite', start: 'top 85%', end: 'top 10%', scrub: true }
+    // Voyage du téléphone : au chargement il est posé (de travers) à la place du petit téléphone du haut,
+    // puis il glisse, grandit et se redresse jusqu'à sa place dans la visite, au rythme du doigt.
+    var tel = document.querySelector('.telephone');
+    var place = document.querySelector('.tel-place');
+    var depart = document.querySelector('.hero-tel');
+    function centre(el) { var r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 + window.scrollY }; }
+    gsap.fromTo(tel, {
+      x: function () { return centre(depart).x - centre(place).x; },
+      y: function () { return centre(depart).y - centre(place).y; },
+      scale: function () { return depart.offsetHeight / tel.offsetHeight; },
+      rotation: -4
+    }, {
+      x: 0, y: 0, scale: 1, rotation: 0, ease: 'power1.inOut', immediateRender: true,
+      scrollTrigger: { trigger: '#haut', start: 'top top', endTrigger: '.scene', end: 'top top', scrub: true, invalidateOnRefresh: true }
     });
 
     var tl = gsap.timeline({
       defaults: { ease: 'power2.inOut' },
-      scrollTrigger: { trigger: '.scene', start: 'top top', end: '+=' + (n * 110) + '%', pin: true, scrub: 0.7, anticipatePin: 1 },
+      scrollTrigger: { trigger: '.scene', start: 'top top', end: '+=' + (n * 110 + 240) + '%', pin: true, scrub: 0.7, anticipatePin: 1 },
       onUpdate: majArrets
     });
-    var moments = [0.38]; // moment où chaque arrêt s'allume dans le déroulé
-    tl.to('.route-faite', { drawSVG: '0% ' + (50 / n) + '%', duration: 0.4 }, 0);
-    tl.to({}, { duration: 0.05 }, 1.35);
+    // Prologue : « Tu vas où ? » s'allume mot par mot sur le téléphone assombri,
+    // puis la réponse, puis « Ce que tu as dans l'app », et le téléphone se rallume.
+    var phrase = SplitText.create('#phrase', { type: 'words' });
+    gsap.set(['.prologue .reponse', '.prologue .titre-visite'], { autoAlpha: 0, y: 30 });
+    gsap.set('#phrase', { autoAlpha: 0 }); // caché pendant que le téléphone arrive du haut
+    gsap.set(textes[0], { autoAlpha: 0, y: 40 });
+    gsap.set('.route, .arret-route', { autoAlpha: 0 });
+    tl.to('.ecran', { opacity: 0.22, duration: 0.3 }, 0)
+      .to('#phrase', { autoAlpha: 1, duration: 0.2 }, 0)
+      .fromTo(phrase.words, { opacity: 0.14 }, { opacity: 1, stagger: 0.12, duration: 0.3, ease: 'none' }, 0.1)
+      .to('#phrase', { autoAlpha: 0, y: -40, duration: 0.35 }, '+=0.4')
+      .to('.prologue .reponse', { autoAlpha: 1, y: 0, duration: 0.35 }, '<0.15')
+      .to('.prologue .reponse', { autoAlpha: 0, y: -40, duration: 0.35 }, '+=0.5')
+      .to('.prologue .titre-visite', { autoAlpha: 1, y: 0, duration: 0.35 }, '<0.15')
+      .to('.prologue .titre-visite', { autoAlpha: 0, y: -40, duration: 0.35 }, '+=0.5')
+      .to('.ecran', { opacity: 1, duration: 0.4 }, '<')
+      .to('.route, .arret-route', { autoAlpha: 1, duration: 0.3 }, '<')
+      .to(textes[0], { autoAlpha: 1, y: 0, duration: 0.35 }, '<0.1');
+    var P = tl.duration(); // fin du prologue
+    var moments = [P + 0.38]; // moment où chaque arrêt s'allume dans le déroulé
+    tl.to('.route-faite', { drawSVG: '0% ' + (50 / n) + '%', duration: 0.4 }, P);
+    tl.to({}, { duration: 0.05 }, P + 1.35);
 
     for (var k = 1; k < n; k++) {
       var p = appuis[k - 1];
@@ -188,14 +204,36 @@
     });
   }
 
-  // ---------- Position floue : le point précis devient une zone d'environ 1 km ----------
+  // ---------- Position floue, en trois temps : toi (au mètre), tes collègues (~1 km), hors ligne ----------
   function flou() {
-    var tl = gsap.timeline({ scrollTrigger: { trigger: '.flou', start: 'top 75%', end: 'center 45%', scrub: true } });
-    tl.from('.flou .zone', { scale: 0, transformOrigin: '50% 50%', ease: 'power2.out' }, 0)
-      .from('.flou .zone-bord', { drawSVG: '0%', rotation: -90, transformOrigin: '50% 50%' }, 0)
-      .to('.flou .point', { scale: 3, opacity: 0, transformOrigin: '50% 50%' }, 0.3)
-      .from('.km', { autoAlpha: 0, y: 10 }, 0.6);
-    gsap.from('.flou h2, .flou p', { y: 30, autoAlpha: 0, stagger: 0.12, duration: 0.8, ease: 'power3.out', scrollTrigger: { trigger: '.flou', start: 'top 75%' } });
+    var temps = gsap.utils.toArray('.flou-temps li');
+    gsap.set(temps.slice(1), { autoAlpha: 0, y: 30 });
+    gsap.set('.flou .zone', { autoAlpha: 0, scale: 0.3, transformOrigin: '166px 150px' });
+    gsap.set('.flou .regle', { autoAlpha: 0 });
+    // Ton icône « respire » comme sur la carte de l'app
+    gsap.fromTo('.flou .moi-onde', { scale: 1, opacity: 0.8 }, { scale: 2.2, opacity: 0, transformOrigin: '148px 168px', duration: 1.6, repeat: -1, ease: 'sine.out' });
+
+    var tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, scrollTrigger: { trigger: '.flou', start: 'top top', end: 'bottom bottom', scrub: 0.6 } });
+    tl.from('.flou-dessin', { y: 40, autoAlpha: 0, duration: 0.4 }, 0)
+      .to({}, { duration: 0.5 })
+      // 2. ce que voient tes collègues : l'icône se fond dans une grande zone floue
+      .to('.flou .moi', { autoAlpha: 0, scale: 0.4, transformOrigin: '148px 168px', duration: 0.5 }, 0.9)
+      .to('.flou .zone', { autoAlpha: 1, scale: 1, duration: 0.6 }, 0.9)
+      .from('.flou .zone-bord', { rotation: -120, transformOrigin: '166px 150px', duration: 0.6 }, 0.9) // pas de DrawSVG ici : il effacerait les pointillés
+      .to('.flou .regle', { autoAlpha: 1, duration: 0.3 }, 1.4)
+      .from('.flou .regle path', { drawSVG: '50% 50%', duration: 0.4 }, 1.4)
+      .to(temps[0], { autoAlpha: 0, y: -30, duration: 0.3 }, 0.9)
+      .to(temps[1], { autoAlpha: 1, y: 0, duration: 0.3 }, 1.1)
+      .to({}, { duration: 0.6 })
+      // 3. hors ligne : l'interrupteur se coupe, la zone disparaît
+      .to('.flou .rond', { left: '0.2rem', duration: 0.25 }, 2.4)
+      .to('.flou .bascule', { backgroundColor: '#3A4366', duration: 0.25 }, 2.4)
+      .to('.flou .etat-on', { autoAlpha: 0, duration: 0.15 }, 2.4)
+      .fromTo('.flou .etat-off', { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.15 }, 2.5)
+      .to('.flou .zone', { autoAlpha: 0, scale: 0.6, duration: 0.5 }, 2.6)
+      .to(temps[1], { autoAlpha: 0, y: -30, duration: 0.3 }, 2.5)
+      .to(temps[2], { autoAlpha: 1, y: 0, duration: 0.3 }, 2.7)
+      .to({}, { duration: 0.5 });
   }
 
   // ---------- Fin du trajet : la route descend jusqu'au bouton ----------
