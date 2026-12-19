@@ -594,8 +594,7 @@ async function pageLieux() {
 // --- Chauffeurs --------------------------------------------------------------------------------
 
 async function pageChauffeurs() {
-  const tous = await lire('chauffeurs', { select: 'id,pseudo,identifiant,type,role,statut,parrain_id,score_confiance,invitations_restantes,en_ligne,cree_le,plateformes', order: 'cree_le.desc', limit: '1000' });
-  const noms = Object.fromEntries(tous.map((c) => [c.id, c.pseudo]));
+  const tous = await lire('chauffeurs', { select: 'id,pseudo,identifiant,type,role,statut,score_confiance,en_ligne,cree_le,plateformes', order: 'cree_le.desc', limit: '1000' });
   const recherche = chercher('Chercher un pseudo');
   const zone = el('div');
   const statut = async (c, s, question, aide, action, fin) => {
@@ -606,14 +605,12 @@ async function pageChauffeurs() {
   };
   const dessiner = () => {
     const q = simple(recherche.value);
-    zone.replaceChildren(tableau(['Chauffeur', 'Parrainage', 'Confiance', 'État', ''], tous.filter((c) => simple(`${c.pseudo} ${c.identifiant}`).includes(q)).map((c) => [
+    zone.replaceChildren(tableau(['Chauffeur', 'Confiance', 'État', ''], tous.filter((c) => simple(`${c.pseudo} ${c.identifiant}`).includes(q)).map((c) => [
       nomme(c.pseudo, `@${c.identifiant}, ${c.type === 'vtc' ? 'VTC' : 'taxi'}${c.role === 'admin' ? ', administrateur' : ''}`, `Inscrit le ${jour(c.cree_le.slice(0, 10))}`),
-      [el('p', { class: 'petit' }, c.parrain_id ? `Invité par ${noms[c.parrain_id] ?? '?'}` : 'Sans parrain'),
-        el('p', { class: 'petit doux' }, `${nombre(tous.filter((f) => f.parrain_id === c.id).length, 'filleul')}, ${c.invitations_restantes === null ? 'invitations illimitées' : `${nombre(c.invitations_restantes, 'invitation')} en réserve`}`)],
+      // Plus de colonne « Parrainage » : inscription libre depuis le 18/12/2026.
       `${c.score_confiance}/100`,
       c.statut !== 'actif' ? etiquette(c.statut === 'banni' ? 'Banni' : 'Suspendu', 'erreur') : c.en_ligne ? etiquette('En ligne', 'ok') : etiquette('Hors ligne'),
       c.role === 'admin' ? '' : actions(
-        c.statut === 'actif' ? bouton('Donner 1 invitation', async () => { await faire('bo_donner_invitations', { p_id: c.id, p_nombre: 1 }); dire(`1 invitation de plus pour ${c.pseudo}.`); await ouvrir('chauffeurs'); }) : null,
         c.statut === 'actif'
           ? bouton('Suspendre', () => statut(c, 'suspendu', `Suspendre ${c.pseudo} ?`, 'L’app lui sera fermée jusqu’à ce que tu le réactives.', 'Suspendre', `${c.pseudo} est suspendu.`))
           : bouton('Réactiver', () => statut(c, 'actif', `Réactiver ${c.pseudo} ?`, 'L’app lui sera de nouveau ouverte.', 'Réactiver', `${c.pseudo} est réactivé.`)),
@@ -667,7 +664,7 @@ const PERIODES = [['1', 'Aujourd’hui'], ['7', '7 jours'], ['30', '30 jours']];
 const PAGES_APP = {
   carte: 'Carte', liste: 'Liste en pleine page', zonigo_ia: 'ZoniGo IA', signal: 'Panneau « Il y a de la demande ici ? »',
   lieu: 'Fiche d’un lieu', parametres: 'Profil et paramètres', profil: 'Mon profil', collegues: 'Mes collègues', collegue: 'Profil d’un collègue',
-  inviter: 'Inviter sur ZoniGo', ajouter: 'Ajouter par QR code', icone: 'Choix de l’icône', feedback: 'Envoyer un feedback', filtre: 'Filtre de la carte', avis: 'Feedbacks reçus', suppression: 'Supprimer mon compte',
+  inviter: 'Inviter sur ZoniGo (anciennes versions)', partage: 'Partager ZoniGo (menu du téléphone)', ajouter: 'Ajouter par QR code', icone: 'Choix de l’icône', feedback: 'Envoyer un feedback', filtre: 'Filtre de la carte', avis: 'Feedbacks reçus', suppression: 'Supprimer mon compte',
 };
 const duree = (secondes) => {
   const min = Math.round(secondes / 60);
@@ -684,11 +681,13 @@ async function pageUtilisation() {
   const charger = async () => {
     const numero = ++passage;
     // Positions : envoyées aussi app fermée quand le chauffeur a permis les alertes en arrière-plan.
-    const [u, positions] = await Promise.all([
+    const [u, positions, visites] = await Promise.all([
       faire('bo_utilisation', { p_jours: Number(periodeChoisie) }),
       lire('positions_chauffeurs', { select: 'chauffeur_id,maj_le' }),
+      // la page reste utilisable si le compteur du site n'est pas encore en place dans la base
+      faire('bo_visites_site', { p_jours: Number(periodeChoisie) }).catch(() => null),
     ]);
-    if (numero === passage) zone.replaceChildren(...contenuUtilisation(u, new Map(positions.map((p) => [p.chauffeur_id, p.maj_le]))));
+    if (numero === passage) zone.replaceChildren(...contenuUtilisation(u, new Map(positions.map((p) => [p.chauffeur_id, p.maj_le]))), ...contenuVisites(visites));
   };
   const dessinerOnglets = () => onglets.replaceChildren(filtres(PERIODES, periodeChoisie, (id) => {
     periodeChoisie = id;
@@ -742,6 +741,27 @@ function contenuUtilisation(u, positions = new Map()) {
     tableau(['Jour', 'Chauffeurs', 'Ouvertures', 'Durée'], u.jours.map((j) => [
       jour(j.jour), nombre(j.chauffeurs, 'chauffeur'), nombre(j.ouvertures, 'ouverture'), duree(j.secondes),
     ]), VIDE),
+  ].filter(Boolean);
+}
+
+// Visites du site zonigo.fr (compteur sans cookies) : d'où viennent les visiteurs, surtout TikTok et Instagram.
+const SOURCES_SITE = { tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', google: 'Google', 'autre-site': 'Un autre site', direct: 'Adresse tapée ou inconnue', autre: 'Autre' };
+const PAGES_SITE = { accueil: 'Accueil', rejoindre: 'Rejoindre', confidentialite: 'Confidentialité', 'mentions-legales': 'Mentions légales', invitation: 'Invitation', autre: 'Autre' };
+function contenuVisites(v) {
+  const VIDE = 'Aucune visite comptée sur cette période.';
+  if (!v) return [section('Visites du site zonigo.fr'), el('p', { class: 'vide' }, 'Le compteur du site n’est pas encore en place dans la base.')];
+  return [
+    section('Visites du site zonigo.fr', 'Totaux par jour, sans cookies ni adresse IP. Les visites venues de l’app TikTok ou Instagram sont reconnues même quand le lien a été tapé à la main.'),
+    v.active ? null : el('p', { class: 'alerte' }, 'Le compteur du site est arrêté dans Réglages : rien de nouveau n’arrive.'),
+    el('div', { class: 'chiffres' },
+      el('div', {}, el('b', {}, String(v.total)), el('span', { class: 'petit doux' }, v.total > 1 ? 'visites' : 'visite')),
+      ...['tiktok', 'instagram'].map((k) => {
+        const n = v.sources.find((s) => s.source === k)?.visites ?? 0;
+        return el('div', {}, el('b', {}, String(n)), el('span', { class: 'petit doux' }, `depuis ${SOURCES_SITE[k]}`));
+      })),
+    tableau(['Provenance', 'Visites'], v.sources.map((s) => [SOURCES_SITE[s.source] ?? s.source, nombre(s.visites, 'visite')]), VIDE),
+    tableau(['Page', 'Visites'], v.pages.map((p) => [PAGES_SITE[p.page] ?? p.page, nombre(p.visites, 'visite')]), VIDE),
+    tableau(['Jour', 'Visites', 'TikTok', 'Instagram'], v.jours.map((j) => [jour(j.jour), nombre(j.visites, 'visite'), String(j.tiktok ?? 0), String(j.instagram ?? 0)]), VIDE),
   ].filter(Boolean);
 }
 
