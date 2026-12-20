@@ -61,7 +61,8 @@
 <tr><td>Adresse e-mail</td><td>T’envoyer ton code de connexion. Les autres chauffeurs ne la voient pas.</td></tr>
 <tr><td>@identifiant, pseudo, VTC ou taxi, plateformes, icône</td><td>Créer ton profil, te montrer ce qui concerne ton métier et permettre à tes collègues de te reconnaître.</td></tr>
 <tr><td>Position</td><td>Afficher la carte, les opportunités et la météo autour de toi. Elle est utilisée quand l’app est ouverte. Si tu actives les notifications app fermée, elle sert aussi en arrière-plan à te prévenir près de toi.</td></tr>
-<tr><td>Adresse de notification de ton téléphone</td><td>T’envoyer une notification quand un collègue signale de la demande. Seulement si tu l’actives.</td></tr>
+<tr><td>Adresse de notification de ton téléphone</td><td>T’envoyer une notification quand un collègue signale de la demande, te pose une question ou te répond. Seulement si tu l’actives.</td></tr>
+<tr><td>Questions « Ça se passe comment pour toi ? » entre collègues et réponses (🔥, 🙂 ou 😴)</td><td>Permettre à un collègue de te demander comment ça se passe, et lui donner ta réponse. Seul celui qui a demandé la voit. Aucune position n’est enregistrée avec.</td></tr>
 <tr><td>Signaux « Il y a de la demande ici ? » et votes</td><td>Informer les autres chauffeurs, puis mesurer la fiabilité des signaux.</td></tr>
 <tr><td>Feedback sur l’app : message, type, version de ZoniGo et d’iOS et, si tu en ajoutes, captures d’écran</td><td>Corriger les problèmes et améliorer l’app. Seule l’équipe ZoniGo les voit, avec ton pseudo. Ta position n’est pas jointe, mais une capture de la carte peut la montrer. ZoniGo ne reçoit que les images que tu choisis, pas le reste de tes photos.</td></tr>
 <tr><td>Statistiques d’utilisation : heure et durée de tes visites, nombre de fois où chaque page est ouverte, version de ZoniGo et d’iOS</td><td>Comprendre ce qui sert vraiment et améliorer l’app. Seule l’équipe ZoniGo les voit, avec ton pseudo. Jamais ta position ni ce que tu écris. Tu peux les couper dans « Profil et paramètres ».</td></tr>
@@ -102,7 +103,7 @@
 <tr><td>Supabase</td><td>Ton compte et les données de l’app, qu’il héberge pour nous.</td><td>Base de données en Irlande</td></tr>
 <tr><td>Resend</td><td>Ton adresse e-mail et le message contenant ton code.</td><td>États-Unis</td></tr>
 <tr><td>Anthropic (ZoniGo IA)</td><td>La météo, les destinations proches et leur temps de trajet. Ni ton nom, ni ton e-mail, ni ta position. Effacé sous 30 jours en général ; jusqu’à 2 ans si un contenu est signalé comme contraire à ses règles. Non utilisé par défaut pour entraîner ses modèles.</td><td>Société américaine</td></tr>
-<tr><td>Expo (notifications)</td><td>Si tu actives les notifications app fermée : l’adresse de notification de ton téléphone, le pseudo du collègue et une distance arrondie. Jamais ta position. Le texte n’est pas conservé après l’envoi.</td><td>États-Unis</td></tr>
+<tr><td>Expo (notifications)</td><td>Si tu actives les notifications app fermée : l’adresse de notification de ton téléphone, le pseudo du collègue et une distance arrondie, ou sa question et sa réponse (🔥, 🙂 ou 😴). Jamais ta position. Le texte n’est pas conservé après l’envoi.</td><td>États-Unis</td></tr>
 <tr><td>Open-Meteo</td><td>Ta position arrondie à environ 1 km et ton adresse IP. Journaux effacés après 90 jours.</td><td>Société suisse</td></tr>
 <tr><td>Apple</td><td>Ta position, pour afficher la carte et trouver l’adresse. Une position arrondie et des lieux proches, envoyés par notre serveur sans rien qui te désigne, pour calculer les temps de trajet. Les notifications passent aussi par Apple.</td><td>Selon les règles d’Apple</td></tr>
 </tbody>
@@ -118,6 +119,7 @@
   <li><strong>Profil, collègues (et anciennes invitations) :</strong> jusqu’à la suppression de ton compte.</li>
   <li><strong>Dernière position :</strong> tes collègues ne la voient plus après 6 heures sans nouvelles. Elle est effacée après 24 heures, ou dès que tu passes hors ligne.</li>
   <li><strong>Adresse de notification :</strong> effacée dès que tu coupes l’option ou que tu te déconnectes, sinon après 30 jours sans ouvrir l’app.</li>
+  <li><strong>Questions entre collègues et réponses :</strong> 7 jours.</li>
   <li><strong>Signaux et votes :</strong> un signal est affiché 45 minutes au maximum, puis gardé 6 mois.</li>
   <li><strong>Feedback sur l’app :</strong> 12 mois au maximum pour le message, 90 jours pour les captures d’écran.</li>
   <li><strong>Statistiques d’utilisation :</strong> 6 mois. Si tu les coupes, plus rien de nouveau n’est envoyé.</li>
@@ -127,7 +129,7 @@
 </ul>
 
 <h2>Supprimer ton compte</h2>
-<p>Dans l’app : « Mon profil », tout en bas, puis « Supprimer mon compte ». Ton profil, ta position, tes signaux, tes votes, tes feedbacks et leurs captures, tes statistiques d’utilisation, tes collègues et tes codes d’invitation sont effacés immédiatement de notre base. Nos prestataires peuvent garder leurs propres journaux un peu plus longtemps.</p>
+<p>Dans l’app : « Mon profil », tout en bas, puis « Supprimer mon compte ». Ton profil, ta position, tes signaux, tes votes, tes questions et réponses entre collègues, tes feedbacks et leurs captures, tes statistiques d’utilisation, tes collègues et tes codes d’invitation sont effacés immédiatement de notre base. Nos prestataires peuvent garder leurs propres journaux un peu plus longtemps.</p>
 <p>Si ton compte est suspendu ou si tu n’as plus accès à l’app, écris-nous. Nous pouvons garder ce qui est strictement nécessaire pour empêcher un abus.</p>
 
 <h2>Sur quelle base légale ?</h2>
