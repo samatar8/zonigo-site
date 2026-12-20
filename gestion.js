@@ -549,20 +549,46 @@ function calendrier(l) {
   return morceaux.join(', ');
 }
 
-const GENRES = [['site', 'Sites visités'], ['quartier', 'Quartiers'], ['salle', 'Salles et parcs d’expo']];
+const GENRES = [['site', 'Sites visités'], ['quartier', 'Quartiers'], ['salle', 'Salles et parcs d’expo'], ['toilette', 'Toilettes']];
+
+/** Toutes les toilettes (plus de 1 000 : la base n'en rend que 1 000 à la fois). */
+async function lireToilettes() {
+  const toutes = [];
+  for (let debut = 0; ; debut += 1000) {
+    const page = await lire('toilettes', {
+      select: 'id,type,adresse,commune,ouvre,ferme,parc,gratuit,repere,actif', order: 'commune,adresse', limit: '1000', offset: String(debut),
+    });
+    toutes.push(...page);
+    if (page.length < 1000) return toutes;
+  }
+}
+
+const NOMS_TOILETTES = { sanisette: 'Sanisette', toilettes: 'Toilettes publiques', urinoir: 'Urinoir', lavatory: 'Toilettes payantes', ratp: 'Toilettes RATP' };
+/** 360 → « 6h », 1005 → « 16h45 ». */
+const heureMinutes = (m) => `${Math.floor(m / 60) % 24}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;
+function horairesToilette(t) {
+  if (t.parc) return 'Horaires du jardin';
+  if (t.ouvre === null || t.ferme === null) return 'Horaires inconnus';
+  if (t.ouvre === 0 && t.ferme >= 1440) return '24 h sur 24';
+  return `${heureMinutes(t.ouvre)} à ${t.ferme >= 1440 ? 'minuit' : heureMinutes(t.ferme)}`;
+}
 let genreChoisi = 'site';
 
 async function pageLieux() {
-  const [site, quartier, salle] = await Promise.all([
+  const [site, quartier, salle, toilettesLues] = await Promise.all([
     lire('sites_visites', { select: 'id,nom,type,ouvre,ferme,jours,mois,periodes,actif,contexte', order: 'nom', limit: '1000' }),
     lire('zones_habituelles', { select: 'id,nom,moments,actif,contexte', order: 'nom', limit: '1000' }),
     lire('salles_evenements', { select: 'id,nom,places,actif,transports', order: 'nom', limit: '1000' }),
+    lireToilettes(),
   ]);
-  const tous = { site, quartier, salle };
+  // Une toilette n'a pas de nom : son type, son adresse et sa commune en tiennent lieu.
+  const toilette = toilettesLues.map((t) => ({ ...t, nom: `${NOMS_TOILETTES[t.type] ?? 'Toilettes'} · ${t.adresse ? `${t.adresse}, ` : ''}${t.commune}` }));
+  const tous = { site, quartier, salle, toilette };
   const detail = {
     site: (l) => [[l.ouvre ? `${l.ouvre.slice(0, 5)} à ${l.ferme?.slice(0, 5)}` : null, calendrier(l)].filter(Boolean).join(', '), l.contexte],
     quartier: (l) => [l.contexte],
     salle: (l) => [l.places ? nombre(l.places, 'place') : null, l.transports ? `Transports : ${l.transports}` : null],
+    toilette: (l) => [horairesToilette(l), [l.gratuit === false ? 'Payante' : null, l.repere].filter(Boolean).join(' · ') || null],
   };
   const recherche = chercher('Chercher un lieu');
   const onglets = el('div', { class: 'defile' });
@@ -588,7 +614,7 @@ async function pageLieux() {
   };
   recherche.addEventListener('input', dessiner);
   dessiner();
-  return [el('p', { class: 'doux' }, 'Les lieux « d’habitude » de la carte.'), el('div', { class: 'barre' }, onglets, recherche), zone];
+  return [el('p', { class: 'doux' }, 'Les lieux « d’habitude » de la carte, et les toilettes (montrées seulement quand un chauffeur choisit « Toilettes »).'), el('div', { class: 'barre' }, onglets, recherche), zone];
 }
 
 // --- Chauffeurs --------------------------------------------------------------------------------
@@ -1096,7 +1122,7 @@ async function pageSources() {
 
 // --- Réglages ---------------------------------------------------------------------------------------------
 
-const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres']];
+const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres'], ['toilettes_', 'Toilettes']];
 const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation'];
 const protege = (r) => /^(conservation_|point_de_vigilance)/.test(r.cle) || typeof r.valeur !== 'number';
 
