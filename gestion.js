@@ -556,7 +556,7 @@ async function lireToilettes() {
   const toutes = [];
   for (let debut = 0; ; debut += 1000) {
     const page = await lire('toilettes', {
-      select: 'id,type,adresse,commune,ouvre,ferme,parc,gratuit,repere,actif', order: 'commune,adresse', limit: '1000', offset: String(debut),
+      select: 'id,type,adresse,commune,ouvre,ferme,parc,gratuit,repere,lieu,interieur,actif', order: 'commune,adresse', limit: '1000', offset: String(debut),
     });
     toutes.push(...page);
     if (page.length < 1000) return toutes;
@@ -582,7 +582,13 @@ async function pageLieux() {
     lireToilettes(),
   ]);
   // Une toilette n'a pas de nom : son type, son adresse et sa commune en tiennent lieu.
-  const toilette = toilettesLues.map((t) => ({ ...t, nom: `${NOMS_TOILETTES[t.type] ?? 'Toilettes'} · ${t.adresse ? `${t.adresse}, ` : ''}${t.commune}` }));
+  // Dans un aéroport ou un centre commercial (estimé d'après la position) : le lieu d'abord.
+  const toilette = toilettesLues.map((t) => ({
+    ...t,
+    nom: t.lieu
+      ? `${t.interieur === 'centre' ? 'Centre commercial ' : ''}${t.lieu} · ${t.commune} (n° ${t.id.split('-').pop()})`
+      : `${NOMS_TOILETTES[t.type] ?? 'Toilettes'} · ${t.adresse ? `${t.adresse}, ` : ''}${t.commune}`,
+  }));
   const tous = { site, quartier, salle, toilette };
   const detail = {
     site: (l) => [[l.ouvre ? `${l.ouvre.slice(0, 5)} à ${l.ferme?.slice(0, 5)}` : null, calendrier(l)].filter(Boolean).join(', '), l.contexte],
@@ -1122,8 +1128,8 @@ async function pageSources() {
 
 // --- Réglages ---------------------------------------------------------------------------------------------
 
-const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres'], ['toilettes_', 'Toilettes'], ['activite_', 'Écran verrouillé']];
-const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct'];
+const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres'], ['toilettes_', 'Toilettes'], ['activite_', 'Écran verrouillé'], ['question_', 'Questions entre collègues']];
+const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'question_collegue_active'];
 const protege = (r) => /^(conservation_|point_de_vigilance)/.test(r.cle) || typeof r.valeur !== 'number';
 
 async function pageReglages() {
