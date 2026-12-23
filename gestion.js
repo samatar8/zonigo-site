@@ -572,11 +572,21 @@ function horairesToilette(t) {
   if (t.ouvre === 0 && t.ferme >= 1440) return '24 h sur 24';
   return `${heureMinutes(t.ouvre)} à ${t.ferme >= 1440 ? 'minuit' : heureMinutes(t.ferme)}`;
 }
+/** Heures d'un site. Une boîte a ses heures nuit par nuit : « mer. 23:00 à 05:00 · ven. minuit à 07:00 ». */
+const NUITS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+function heuresSite(l) {
+  if (l.genre === 'boite' && l.horaires) {
+    const nuits = Object.entries(l.horaires).map(([j, [de, a]]) => `${NUITS[j - 1]} ${de === '24:00' ? 'minuit' : de} à ${a}`);
+    return `Boîte de nuit : ${nuits.join(' · ')}`;
+  }
+  return [l.ouvre ? `${l.ouvre.slice(0, 5)} à ${l.ferme?.slice(0, 5)}` : null, calendrier(l)].filter(Boolean).join(', ');
+}
+
 let genreChoisi = 'site';
 
 async function pageLieux() {
   const [site, quartier, salle, toilettesLues] = await Promise.all([
-    lire('sites_visites', { select: 'id,nom,type,ouvre,ferme,jours,mois,periodes,actif,contexte', order: 'nom', limit: '1000' }),
+    lire('sites_visites', { select: 'id,nom,type,genre,ouvre,ferme,horaires,jours,mois,periodes,actif,contexte', order: 'nom', limit: '1000' }),
     lire('zones_habituelles', { select: 'id,nom,moments,actif,contexte', order: 'nom', limit: '1000' }),
     lire('salles_evenements', { select: 'id,nom,places,actif,transports', order: 'nom', limit: '1000' }),
     lireToilettes(),
@@ -591,7 +601,7 @@ async function pageLieux() {
   }));
   const tous = { site, quartier, salle, toilette };
   const detail = {
-    site: (l) => [[l.ouvre ? `${l.ouvre.slice(0, 5)} à ${l.ferme?.slice(0, 5)}` : null, calendrier(l)].filter(Boolean).join(', '), l.contexte],
+    site: (l) => [heuresSite(l), l.contexte],
     quartier: (l) => [l.contexte],
     salle: (l) => [l.places ? nombre(l.places, 'place') : null, l.transports ? `Transports : ${l.transports}` : null],
     toilette: (l) => [horairesToilette(l), [l.gratuit === false ? 'Payante' : null, l.repere].filter(Boolean).join(' · ') || null],
