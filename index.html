@@ -2,248 +2,48 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ZoniGo : installer l’app</title>
-<meta name="description" content="ZoniGo, l’app des chauffeurs VTC et taxis d’Île-de-France. La bonne zone, au bon moment. Gratuite, sur iPhone.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZoniGo, on arrive bientôt</title>
+<meta name="description" content="ZoniGo arrive bientôt.">
+<link rel="canonical" href="https://zonigo.fr/">
 <meta name="theme-color" content="#0A0F1E">
 <link rel="icon" href="/media/logo.png">
-<link rel="stylesheet" href="/vitrine.css?v=20261218-2330">
-<!-- Page unique du site : un seul bouton vers le lien public TestFlight (version du 18/12/2026, 2e).
-     Apple affiche lui-même « installer TestFlight » puis « voir ZoniGo » (page en anglais).
-     Inscription libre depuis la version 16 (parrainage retiré le 18/12/2026) : plus de code à donner.
-     index.html est une copie exacte de ce fichier : modifier les deux ensemble.
-     Sous le bouton : la visite animée de l'app (demande de Sam, 18/12/2026), animée par GSAP
-     (bibliothèque gratuite, copiée dans /theme/gsap, licence « standard no charge » de GreenSock), code dans /vitrine.js.
-     Captures de l'app = scène de démonstration avec des données d'exemple (c'est écrit sous la visite).
-     Après chaque changement de vitrine.css ou vitrine.js, changer le « ?v= » des deux liens en bas et en haut :
-     sinon Safari garde l'ancienne version en mémoire et la page s'affiche mal. Aucun cookie, aucune ressource extérieure.
-     Le petit script du bas regarde seulement le téléphone utilisé (iPhone, Android, appli
-     TikTok ou Instagram) pour afficher la bonne aide. Rien n'est envoyé nulle part. -->
+<!-- Page d'attente (demande de Sam, 24/12/2026) : le site de présentation est hors ligne jusqu'au
+     lancement sur les stores. Seulement « On arrive bientôt. » et une voiture à conduire (/attente.js),
+     et les deux réseaux, sans phrase de description (choix de Sam). index.html, rejoindre.html et invitation.html sont trois
+     copies exactes : les modifier ensemble. Pour remettre l'ancien site : décision W3 de docs/decisions.md.
+     Restent en ligne sans lien ici : /confidentialite, /mentions-legales, /raccourci (ouvertes par l'app) et /gestion.
+     Aucun cookie, aucune ressource extérieure, sauf le compteur de visites sans cookies (décision W2). Après un changement de attente.js, changer son « ?v= ». -->
+<style>
+  @font-face { font-family:Jakarta; font-weight:800; font-display:swap; src:url(/theme/jakarta-800.ttf) format("truetype"); }
+  :root { color-scheme:dark; }
+  html, body { height:100%; margin:0; overflow:hidden; overscroll-behavior:none; background:#0A0F1E; }
+  body { color:#EEF1FB; font-family:Jakarta, system-ui, -apple-system, sans-serif; font-weight:800; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-text-size-adjust:100%; }
+  /* La ville : le doigt ou la souris y conduit la voiture */
+  #ville { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; -webkit-tap-highlight-color:transparent; }
+  main { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:1.25rem; pointer-events:none; }
+  .marque { display:flex; align-items:center; gap:.7rem; margin:0 0 1.6rem; font-size:1.5rem; color:#82A0FF; }
+  .marque img { width:3rem; height:3rem; border-radius:.75rem; }
+  h1 { margin:0; font-size:clamp(3.4rem, 17vw, 5rem); line-height:1.02; letter-spacing:-.02em; }
+  h1 .jaune { color:#FFC454; display:block; }
+  @media (min-width:760px) { h1 { font-size:clamp(4.6rem, 9.5vw, 8rem); } h1 .jaune { display:inline; } }
+  .reseaux { display:flex; flex-wrap:wrap; justify-content:center; gap:.8rem; margin-top:1.8rem; pointer-events:auto; }
+  .reseaux a { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; min-width:8.5rem; min-height:3rem; padding:0 1.3rem; border:1.5px solid #6474AD; border-radius:1.1rem; background:rgba(10,15,30,.82); color:#EEF1FB; font-size:1rem; text-decoration:none; }
+  .reseaux a:focus-visible { outline:3px solid #FFC454; outline-offset:3px; }
+  .objet { display:inline-block; will-change:transform; }
+</style>
 </head>
 <body>
-<header class="haut" id="haut">
-  <!-- Plan de Paris simplifié la nuit (dessin, pas une vraie carte) : rues, périphérique, Seine, deux zones -->
-  <svg class="plan" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-    <g fill="none" stroke="#18213F" stroke-width="1.5">
-      <path class="rue" d="M0 130 L1200 70 M0 300 L1200 250 M0 470 L1200 430 M0 650 L1200 690 M150 0 L210 800 M420 0 L450 800 M700 0 L680 800 M960 0 L1010 800"/>
-    </g>
-    <ellipse class="rue" cx="760" cy="390" rx="330" ry="250" fill="none" stroke="#22305F" stroke-width="3"/>
-    <path class="seine" d="M0 360 C 220 300, 380 470, 600 400 S 950 290, 1200 380" fill="none" stroke="#1C3478" stroke-width="12" stroke-linecap="round" opacity=".75"/>
-    <circle class="halo" cx="880" cy="320" r="70" fill="#FFC454" opacity=".08"/><circle cx="880" cy="320" r="7" fill="#FFC454" opacity=".8"/>
-    <circle class="halo" cx="1060" cy="640" r="50" fill="#82A0FF" opacity=".08"/><circle cx="1060" cy="640" r="6" fill="#82A0FF" opacity=".8"/>
-  </svg>
-  <a class="entete" href="/"><img src="/media/logo.png" alt=""><span>ZoniGo</span><em class="cible">Chauffeurs VTC &amp; taxi</em></a>
-  <!-- Ouvert depuis l'appli TikTok ou Instagram : leurs navigateurs bloquent souvent l'ouverture des apps. -->
-  <div class="encadre" id="dans-appli" hidden>
-    <strong>Ouvre d’abord cette page dans Safari.</strong>
-    <p>Touche les <b>•••</b> en haut à droite, puis «&nbsp;Ouvrir dans le navigateur&nbsp;». Sinon le bouton ci-dessous risque de ne pas marcher.</p>
-  </div>
-  <div class="encadre" id="android" hidden>
-    <strong>ZoniGo arrive bientôt sur Android.</strong>
-    <p>Pour l’instant, l’app est seulement sur iPhone. Suis-nous pour savoir quand elle sort.</p>
-  </div>
-
-  <div class="hero">
-    <div>
-      <h1 id="titre">La bonne zone<span class="ponct">,</span> au bon moment<span class="ponct">.</span></h1>
-      <div class="actions" id="installer"><a class="bouton lien-test" id="lien-test" href="#">Installer ZoniGo</a></div>
-      <p class="test"><span class="badge-test">En phase de test</span> Gratuite pendant toute cette période.</p>
-    </div>
-    <!-- Sur ordinateur seulement : la carte de l'app à côté du titre -->
-    <div class="hero-tel" aria-hidden="true"><img src="/media/app/carte.webp" alt="" width="590" height="1278"></div>
-  </div>
-  <a class="decouvrir" href="#visite">Découvre l’app<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-</header>
-
+<canvas id="ville" aria-hidden="true"></canvas>
 <main>
-<!-- Visite de l'app, précédée du « Tu vas où ? » : sans animation, c'est une simple liste (capture + texte).
-     Avec animation, le téléphone reste à l'écran, les captures se remplacent après un « appui »
-     et la route jaune avance d'un arrêt à chaque fonction. -->
-<section class="visite" id="visite" aria-label="Visite de l’app">
-  <div class="scene">
-    <!-- Prologue : le problème du chauffeur. Avec animations, il s'écrit à la place des textes de la visite,
-         pendant que le téléphone raconte la scène, puis la visite commence. -->
-    <div class="prologue" id="probleme">
-      <p class="grand" id="phrase"><span class="debut-phrase">Tu viens de déposer un client à Bercy. Le quartier est calme.</span> <span class="question">Tu te positionnes où&nbsp;?</span></p>
-      <p class="reponse">ZoniGo te montre ce qui se passe autour de toi, en direct.</p>
-    </div>
-    <svg class="route" viewBox="0 0 20 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <line class="route-fond" x1="10" y1="0" x2="10" y2="1000"/>
-      <line class="route-faite" x1="10" y1="0" x2="10" y2="1000"/>
-    </svg>
-    <div class="tel-place"><div class="telephone" aria-hidden="true">
-      <div class="ecran"><div class="contenu">
-        <!-- Prologue (avec animations) : un plan de Bercy dessiné, « Toi » au milieu, puis ce qui se passe autour -->
-        <svg class="plan-bercy" viewBox="0 0 300 650" preserveAspectRatio="xMidYMid slice">
-          <rect width="300" height="650" fill="#0C1226"/>
-          <path class="pb-parc" d="M175 545 L300 505 L300 600 L195 640 Z" fill="#11291F"/>
-          <path class="pb-rue" d="M0 140 L300 210 M0 260 L300 300 M40 0 L120 650 M170 0 L230 650 M0 420 L300 380 M260 0 L300 120 M0 60 L300 90 M0 330 L120 345 M100 0 L60 300 M230 220 L300 250 M0 560 L160 600" fill="none" stroke="#1E2950" stroke-width="2"/>
-          <path class="pb-rue" d="M0 30 L300 0 M200 0 L150 300 M0 200 L90 120 M300 330 L180 650" fill="none" stroke="#18213F" stroke-width="1.2"/>
-          <text class="pb-quartier" x="245" y="600" text-anchor="middle">Bercy</text>
-          <path class="pb-seine" d="M-20 470 C 70 430, 140 520, 220 470 S 300 400, 330 420" fill="none" stroke="#1C3478" stroke-width="16" stroke-linecap="round"/>
-          <g class="pb-lieu pb-arena"><circle class="pb-onde" cx="215" cy="345" r="22" fill="#E86FB5" opacity=".25"/><circle cx="215" cy="345" r="9" fill="#E86FB5"/><text x="215" y="318" text-anchor="middle">Accor Arena</text></g>
-          <g class="pb-lieu pb-gare"><circle class="pb-onde" cx="95" cy="205" r="22" fill="#82A0FF" opacity=".25"/><circle cx="95" cy="205" r="9" fill="#82A0FF"/><text x="95" y="178" text-anchor="middle">Gare de Lyon</text></g>
-          <g class="pb-toi"><circle class="pb-halo" cx="150" cy="400" r="16" fill="#FFC454" opacity=".3"/><circle cx="150" cy="400" r="8" fill="#FFC454" stroke="#0C1226" stroke-width="3"/><text x="150" y="432" text-anchor="middle">Toi</text></g>
-        </svg>
-        <img src="/media/app/carte.webp" alt="" width="590" height="1278">
-        <img src="/media/app/ia.webp" alt="" width="590" height="1278">
-        <img src="/media/app/fiche.webp" alt="" width="590" height="1278">
-        <img src="/media/app/alerte.webp" alt="" width="590" height="1278">
-        <img src="/media/app/collegues.webp" alt="" width="590" height="1278">
-        <span class="appui"></span>
-      </div></div>
-    </div></div>
-    <ol class="etapes">
-      <li>
-        <img class="capture" src="/media/app/carte.webp" alt="La carte de ZoniGo autour de Bastille, avec gares, concerts et collègues" width="590" height="1278" loading="lazy">
-        <div><h3>La carte en direct</h3><p>Gares, aéroports, concerts, pannes, pluie&nbsp;: tout ce qui fait bouger la demande, au même endroit, autour de toi.</p></div>
-      </li>
-      <li>
-        <img class="capture" src="/media/app/ia.webp" alt="ZoniGo IA conseille l’Accor Arena, la Gare de Lyon ou Orly, avec le temps de trajet" width="590" height="1278" loading="lazy">
-        <div><h3>ZoniGo IA</h3><p>Un appui, et l’IA te propose où aller maintenant, avec la raison et le temps de trajet. Et deux autres idées si tu préfères.</p></div>
-      </li>
-      <li>
-        <img class="capture" src="/media/app/fiche.webp" alt="La fiche de l’Accor Arena : sortie vers 23h20, où se placer, comment les gens repartent" width="590" height="1278" loading="lazy">
-        <div><h3>Chaque lieu expliqué</h3><p>Heure de sortie, où te placer, comment les gens repartent. Quand ça ne vaut pas le déplacement, la fiche le dit. «&nbsp;Y&nbsp;aller&nbsp;» ouvre ton GPS.</p></div>
-      </li>
-      <li>
-        <img class="capture" src="/media/app/alerte.webp" alt="Bandeau vert : Lynx signale de la demande à 900 mètres" width="590" height="1278" loading="lazy">
-        <div><h3>Les signaux des chauffeurs</h3><p>«&nbsp;Il y a de la demande ici&nbsp;?&nbsp;» Les chauffeurs répondent d’un geste, et tu es prévenu quand un collègue en signale près de toi.</p></div>
-      </li>
-      <li>
-        <img class="capture" src="/media/app/collegues.webp" alt="L’onglet Collègues : Lynx signale de la demande à 750 mètres" width="590" height="1278" loading="lazy">
-        <div><h3>Tes collègues</h3><p>Ajoute les chauffeurs que tu connais. Vous vous voyez sur la carte, à peu près, avec vos signaux.</p></div>
-      </li>
-    </ol>
-  </div>
-  <p class="note">Captures de l’app avec des données d’exemple.</p>
-</section>
-
-<!-- Effet de réseau : chaque chauffeur rend la carte plus juste -->
-<section class="reseau" aria-labelledby="t-reseau">
-  <div>
-    <h2 id="t-reseau">Chaque chauffeur rend la carte plus juste</h2>
-    <p>Un signal de demande reste 15 minutes sur la carte, et ceux qui passent le confirment. Plus vous êtes nombreux, plus elle est juste.</p>
-  </div>
-  <div class="reseau-dessin" aria-hidden="true">
-    <svg viewBox="0 0 320 320" focusable="false">
-      <g stroke="#18213F" stroke-width="1.5" fill="none"><path d="M0 70H320M0 160H320M0 250H320M70 0V320M160 0V320M250 0V320"/></g>
-      <path d="M0 200 C 80 170, 140 230, 320 180" stroke="#1C3478" stroke-width="9" fill="none" opacity=".7"/>
-      <g class="signal"><circle cx="190" cy="120" r="46" fill="#3DDC84" opacity=".14"/><circle class="onde" cx="190" cy="120" r="46" fill="none" stroke="#3DDC84" stroke-width="2"/><circle cx="190" cy="120" r="9" fill="#3DDC84"/></g>
-      <g class="chauffeurs" fill="#82A0FF">
-        <circle cx="60" cy="60" r="7"/><circle cx="250" cy="40" r="7"/><circle cx="120" cy="140" r="7"/><circle cx="270" cy="220" r="7"/>
-        <circle cx="40" cy="250" r="7"/><circle cx="160" cy="280" r="7"/><circle cx="220" cy="160" r="7"/><circle cx="95" cy="210" r="7"/>
-        <circle cx="300" cy="110" r="7"/><circle cx="20" cy="140" r="7"/>
-      </g>
-      <g class="votes" fill="none" stroke="#FFC454" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M212 152l5 5 9-10"/><path d="M114 132l5 5 9-10"/><path d="M244 32l5 5 9-10"/>
-      </g>
-    </svg>
-  </div>
-</section>
-
-<!-- Ce que l'app surveille : les pastilles arrivent une à une -->
-<section class="surveille" aria-labelledby="t-surveille">
-  <h2 id="t-surveille">Ce que ZoniGo surveille pour toi</h2>
-  <ul class="pastilles">
-    <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4"/></svg><span><b>Les grandes gares</b>Arrivées et retards des trains</span></li>
-    <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 14l18-6-2 5-7 1-4 6H6l2-6-5 0z"/></svg><span><b>CDG et Orly</b>Vols de l’heure, arrivées tardives</span></li>
-    <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span><b>Concerts et matchs</b>Heure de sortie estimée</span></li>
-    <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg><span><b>Pannes et travaux</b>RER et métro coupés</span></li>
-    <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 15a5 5 0 1 1 9.6-3H18a3.5 3.5 0 0 1 0 7H8a4 4 0 0 1-1-4z"/><path d="M9 21l-1 2M14 21l-1 2"/></svg><span><b>La pluie</b>Dans le prochain quart d’heure</span></li>
-    <li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12l-6 8z"/><path d="M12 11v9M8 21h8"/></svg><span><b>Bars et restaurants</b>Les quartiers qui sortent</span></li>
-  </ul>
-</section>
-
-<!-- Position floue, en trois temps au défilement : ce que tu vois (au mètre), ce que voient
-     tes collègues (une zone d'environ 1 km), hors ligne (plus rien). Plan dessiné, pas une vraie carte. -->
-<section class="flou" aria-labelledby="t-flou">
-  <div class="flou-collant">
-    <h2 id="t-flou">Ta position reste floue</h2>
-    <div class="flou-dessin" aria-hidden="true">
-      <svg viewBox="0 0 320 320" focusable="false">
-        <defs><filter id="brouille" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs>
-        <g stroke="#1B2547" stroke-width="7" stroke-linecap="round" fill="none"><path d="M-10 70 L330 52M-10 255 L330 275M60 -10 L82 330M250 -10 L236 330"/></g>
-        <g stroke="#151D3A" stroke-width="3" fill="none"><path d="M-10 120 L330 110M-10 200 L330 214M130 -10 L140 330M190 -10 L196 330M20 150 L300 165"/></g>
-        <path d="M-10 236 C 70 200, 140 260, 210 226 S 300 196, 330 214" stroke="#1C3478" stroke-width="12" stroke-linecap="round" fill="none" opacity=".8"/>
-        <g class="zone">
-          <circle cx="166" cy="150" r="112" fill="#82A0FF" opacity=".2" filter="url(#brouille)"/>
-          <circle class="zone-bord" cx="166" cy="150" r="112" fill="none" stroke="#82A0FF" stroke-width="2" stroke-dasharray="6 7"/>
-          <g class="regle"><path d="M54 150 H278" stroke="#FFC454" stroke-width="2"/><path d="M54 142 V158 M278 142 V158" stroke="#FFC454" stroke-width="2"/>
-            <rect x="136" y="160" width="60" height="22" rx="11" fill="#0A0F1E" stroke="#FFC454"/><text x="166" y="175.5" text-anchor="middle" font-size="12" font-weight="800" fill="#FFC454">≈ 1 km</text></g>
-          <g class="pseudo"><circle cx="166" cy="96" r="17" fill="#0A0F1E" stroke="#82A0FF" stroke-width="3" opacity=".9"/><text x="166" y="103" text-anchor="middle" font-size="18">🦁</text>
-            <rect x="140" y="116" width="52" height="18" rx="9" fill="#0A0F1E" stroke="#26315A"/><text x="166" y="129" text-anchor="middle" font-size="11" font-weight="700" fill="#EEF1FB">Nova</text></g>
-        </g>
-        <g class="moi">
-          <circle class="moi-onde" cx="148" cy="168" r="22" fill="none" stroke="#82A0FF" stroke-width="2"/>
-          <circle cx="148" cy="168" r="22" fill="#82A0FF"/><circle cx="148" cy="168" r="22" fill="none" stroke="#EEF1FB" stroke-width="3"/>
-          <text x="148" y="176.5" text-anchor="middle" font-size="22">🦁</text>
-        </g>
-      </svg>
-      <div class="interrupteur"><span class="etats"><span class="etat-on">En ligne</span><span class="etat-off">Hors ligne</span></span><span class="bascule"><span class="rond"></span></span></div>
-    </div>
-    <ol class="flou-temps">
-      <li><b>Toi, tu te vois au mètre près.</b> Ton icône suit ta voiture sur la carte.</li>
-      <li><b>Tes collègues voient une zone d’environ 1&nbsp;km.</b> Ton icône et ton pseudo, jamais ta position exacte. Les autres chauffeurs ne te voient pas.</li>
-      <li><b>Hors ligne, personne ne te voit.</b> Un geste dans Profil et paramètres, et ta position est effacée.</li>
-    </ol>
-    <p class="flou-note">Ta position n’est envoyée à aucun service extérieur.</p>
-  </div>
-</section>
-
-<!-- Questions fréquentes : chaque réponse s'ouvre d'un appui -->
-<section class="faq" aria-labelledby="t-faq">
-  <h2 id="t-faq">Tes questions</h2>
-  <details><summary>C’est payant&nbsp;?</summary><p>Non. ZoniGo est en phase de test, et l’app est gratuite pendant toute cette période.</p></details>
-  <details><summary>Il faut un code d’invitation&nbsp;?</summary><p>Non, l’inscription est libre&nbsp;: ton e-mail et un pseudo suffisent.</p></details>
-  <details><summary>ZoniGo se connecte à mon compte Uber ou Bolt&nbsp;?</summary><p>Non, jamais. Tu indiques seulement les plateformes avec lesquelles tu roules.</p></details>
-  <details><summary>Les autres chauffeurs voient où je suis&nbsp;?</summary><p>Seulement tes collègues, ceux que tu as acceptés, et à environ 1&nbsp;km près. Tu passes hors ligne quand tu veux.</p></details>
-  <details><summary>Ça marche sur Android&nbsp;?</summary><p>Pas encore&nbsp;: pour l’instant, ZoniGo est seulement sur iPhone.</p></details>
-  <details><summary>C’est quoi, TestFlight&nbsp;?</summary><p>L’app d’Apple pour essayer une app avant sa sortie sur l’App Store. Tes remarques, envoyées depuis «&nbsp;Feedback&nbsp;» dans ZoniGo, servent à l’améliorer.</p></details>
-</section>
-
-<!-- Fin du trajet : la route finit sur le bouton, puis les étapes d'installation -->
-<section class="arrivee" id="arrivee">
-  <svg class="route-fin" viewBox="0 0 200 160" aria-hidden="true" focusable="false"><path d="M100 0 C100 60 100 90 100 150"/></svg>
-  <h2>Installe ZoniGo avant ta prochaine course.</h2>
-  <div class="actions installer"><a class="bouton lien-test" href="#">Installer ZoniGo</a></div>
-  <p class="test"><span class="badge-test">En phase de test</span> Gratuite pendant toute cette période.</p>
-  <div id="deroule">
-    <h2 id="t-etapes">Ce qui va se passer</h2>
-    <ol class="trajet" aria-labelledby="t-etapes">
-      <li><span class="arret" aria-hidden="true">1</span><h3>Apple t’ouvre la page de ZoniGo</h3><p>Elle est en anglais, c’est normal. Si tu n’as pas TestFlight, l’app gratuite d’Apple pour les versions de test, touche d’abord «&nbsp;View in App Store&nbsp;» pour l’installer.</p></li>
-      <li><span class="arret" aria-hidden="true">2</span><h3>Installe ZoniGo dans TestFlight</h3><p>Reviens sur la page d’Apple et touche «&nbsp;View in TestFlight&nbsp;», puis «&nbsp;Accepter&nbsp;» et «&nbsp;Installer&nbsp;».</p></li>
-      <li><span class="arret" aria-hidden="true">3</span><h3>Ouvre ZoniGo</h3><p>Crée ton compte avec ton e-mail et ton pseudo, c’est tout.</p></li>
-    </ol>
-  </div>
-</section>
+  <p class="marque"><img class="objet" src="/media/logo.png" alt="" draggable="false">ZoniGo</p>
+  <h1 id="titre">On arrive <span class="jaune">bientôt.</span></h1>
+  <nav class="reseaux" aria-label="Nos réseaux">
+    <a href="https://www.tiktok.com/@zonigoapp">TikTok</a>
+    <a href="https://www.instagram.com/zonigoapp/">Instagram</a>
+  </nav>
 </main>
-
-
-<footer>
-  <a href="/confidentialite">Politique de confidentialité</a>
-  <a href="/mentions-legales">Mentions légales</a>
-  <a href="mailto:contact@zonigo.fr">contact@zonigo.fr</a>
-</footer>
-<script>
-  // Lien public de test de ZoniGo dans TestFlight (App Store Connect, groupe « Chauffeurs testeurs »).
-  var LIEN_TEST = 'https://testflight.apple.com/join/HsktbZSr';
-  document.querySelectorAll('.lien-test').forEach(function (a) { a.href = LIEN_TEST; });
-
-  // Seulement pour choisir l'aide à afficher : rien n'est gardé ni envoyé.
-  var ua = navigator.userAgent || '';
-  var android = /Android/i.test(ua);
-  var appliSociale = /Instagram|FBAN|FBAV|musical_ly|BytedanceWebview|TikTok/i.test(ua);
-  document.getElementById('android').hidden = !android;
-  document.querySelectorAll('#installer, .installer').forEach(function (b) { b.hidden = android; });
-  document.getElementById('deroule').hidden = android;
-  document.getElementById('dans-appli').hidden = android || !appliSociale;
-</script>
-<script src="/theme/gsap/gsap.min.js"></script>
-<script src="/theme/gsap/ScrollTrigger.min.js"></script>
-<script src="/theme/gsap/SplitText.min.js"></script>
-<script src="/theme/gsap/DrawSVGPlugin.min.js"></script>
-<script src="/vitrine.js?v=20261218-2330"></script>
+<script src="/attente.js?v=20261224-1345"></script>
 <script src="/compteur.js?v=20261219-1030" defer></script>
 </body>
 </html>

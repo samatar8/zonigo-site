@@ -2,75 +2,48 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Ton invitation ZoniGo</title>
-<meta name="description" content="Un collègue t’invite sur ZoniGo, l’app des chauffeurs VTC et taxis.">
-<!-- Aucun cookie, aucune ressource extérieure. Seul script du site, en bas de page : il affiche
-     le code écrit après le « # » de l'adresse. Ce code ne part ni vers le site ni ailleurs. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZoniGo, on arrive bientôt</title>
+<meta name="description" content="ZoniGo arrive bientôt.">
+<link rel="canonical" href="https://zonigo.fr/">
+<meta name="theme-color" content="#0A0F1E">
+<link rel="icon" href="/media/logo.png">
+<!-- Page d'attente (demande de Sam, 24/12/2026) : le site de présentation est hors ligne jusqu'au
+     lancement sur les stores. Seulement « On arrive bientôt. » et une voiture à conduire (/attente.js),
+     et les deux réseaux, sans phrase de description (choix de Sam). index.html, rejoindre.html et invitation.html sont trois
+     copies exactes : les modifier ensemble. Pour remettre l'ancien site : décision W3 de docs/decisions.md.
+     Restent en ligne sans lien ici : /confidentialite, /mentions-legales, /raccourci (ouvertes par l'app) et /gestion.
+     Aucun cookie, aucune ressource extérieure, sauf le compteur de visites sans cookies (décision W2). Après un changement de attente.js, changer son « ?v= ». -->
 <style>
-  :root { color-scheme: light dark; --fond:#F3F6FE; --surface:#FFF; --bord:#B7C3E2; --texte:#131C36; --doux:#48537A; --accent:#2557D6; --sur-accent:#FFF; }
-  @media (prefers-color-scheme: dark) { :root { --fond:#0C1120; --surface:#151C33; --bord:#313C61; --texte:#E8ECFA; --doux:#A0AACB; --accent:#7FA6FF; --sur-accent:#0C1120; } }
-  [hidden] { display:none !important; }
-  body { margin:0; background:var(--fond); color:var(--texte); font:1.0625rem/1.6 system-ui, -apple-system, sans-serif; }
-  main { max-width:32rem; margin:0 auto; padding:2.5rem 1.25rem 4rem; }
-  h1 { font-size:2rem; line-height:1.2; margin:.25rem 0 .5rem; text-wrap:balance; }
-  h2 { font-size:1.15rem; line-height:1.35; margin:0; }
-  p { margin:.35rem 0 0; }
-  a { color:var(--accent); }
-  .marque { color:var(--accent); font-weight:700; margin:0; }
-  .doux { color:var(--doux); }
-  .code { background:var(--surface); border:1px solid var(--bord); border-radius:1rem; padding:1.1rem 1rem; margin:1.75rem 0 2rem; text-align:center; }
-  .code strong { display:block; font-size:1.75rem; line-height:1.3; letter-spacing:.06em; -webkit-user-select:all; user-select:all; }
-  ol { list-style:none; margin:0; padding:0; display:grid; gap:1.5rem; }
-  .bouton { display:flex; align-items:center; justify-content:center; min-height:3.5rem; margin-top:.9rem; padding:0 1rem; border-radius:1rem; background:var(--accent); color:var(--sur-accent); font-weight:700; font-size:1.125rem; text-decoration:none; }
-  footer { margin-top:3rem; padding-top:1.25rem; border-top:1px solid var(--bord); }
+  @font-face { font-family:Jakarta; font-weight:800; font-display:swap; src:url(/theme/jakarta-800.ttf) format("truetype"); }
+  :root { color-scheme:dark; }
+  html, body { height:100%; margin:0; overflow:hidden; overscroll-behavior:none; background:#0A0F1E; }
+  body { color:#EEF1FB; font-family:Jakarta, system-ui, -apple-system, sans-serif; font-weight:800; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-text-size-adjust:100%; }
+  /* La ville : le doigt ou la souris y conduit la voiture */
+  #ville { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; -webkit-tap-highlight-color:transparent; }
+  main { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:1.25rem; pointer-events:none; }
+  .marque { display:flex; align-items:center; gap:.7rem; margin:0 0 1.6rem; font-size:1.5rem; color:#82A0FF; }
+  .marque img { width:3rem; height:3rem; border-radius:.75rem; }
+  h1 { margin:0; font-size:clamp(3.4rem, 17vw, 5rem); line-height:1.02; letter-spacing:-.02em; }
+  h1 .jaune { color:#FFC454; display:block; }
+  @media (min-width:760px) { h1 { font-size:clamp(4.6rem, 9.5vw, 8rem); } h1 .jaune { display:inline; } }
+  .reseaux { display:flex; flex-wrap:wrap; justify-content:center; gap:.8rem; margin-top:1.8rem; pointer-events:auto; }
+  .reseaux a { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; min-width:8.5rem; min-height:3rem; padding:0 1.3rem; border:1.5px solid #6474AD; border-radius:1.1rem; background:rgba(10,15,30,.82); color:#EEF1FB; font-size:1rem; text-decoration:none; }
+  .reseaux a:focus-visible { outline:3px solid #FFC454; outline-offset:3px; }
+  .objet { display:inline-block; will-change:transform; }
 </style>
 </head>
 <body>
+<canvas id="ville" aria-hidden="true"></canvas>
 <main>
-<p class="marque">ZoniGo</p>
-<h1>Un collègue t’invite sur ZoniGo</h1>
-<p class="doux">L’app qui aide les chauffeurs VTC et taxis à savoir où se placer en Île-de-France.</p>
-
-<div class="code" id="bloc-code" hidden>
-  <span class="doux">Ton code d’invitation</span>
-  <strong id="code"></strong>
-</div>
-<div class="code" id="sans-code">
-  <span class="doux">Garde sous la main le code d’invitation envoyé par ton collègue. Il commence par DRV.</span>
-</div>
-
-<ol>
-  <li>
-    <h2>1. Installe ZoniGo</h2>
-    <p class="doux">L’app est en test sur iPhone : demande le lien d’installation à ton collègue.</p>
-  </li>
-  <li>
-    <h2>2. Reviens ici et ouvre l’app</h2>
-    <p class="doux" id="aide-code" hidden>Ton code sera déjà rempli.</p>
-    <a class="bouton" id="ouvrir" href="zonigo://">Ouvrir ZoniGo</a>
-  </li>
-</ol>
-
-<footer>
-<p><a href="/confidentialite">Politique de confidentialité</a></p>
-<p class="doux">Contact : <a href="mailto:contact@zonigo.fr">contact@zonigo.fr</a></p>
-</footer>
+  <p class="marque"><img class="objet" src="/media/logo.png" alt="" draggable="false">ZoniGo</p>
+  <h1 id="titre">On arrive <span class="jaune">bientôt.</span></h1>
+  <nav class="reseaux" aria-label="Nos réseaux">
+    <a href="https://www.tiktok.com/@zonigoapp">TikTok</a>
+    <a href="https://www.instagram.com/zonigoapp/">Instagram</a>
+  </nav>
 </main>
-<script>
-  // Seul un vrai code (DRV- et 6 caractères) est accepté ; tout autre texte est ignoré.
-  function afficher() {
-    var code = location.hash.slice(1).toUpperCase();
-    var valable = /^DRV-[A-Z0-9]{6}$/.test(code);
-    document.getElementById('code').textContent = valable ? code : '';
-    document.getElementById('bloc-code').hidden = !valable;
-    document.getElementById('aide-code').hidden = !valable;
-    document.getElementById('sans-code').hidden = valable;
-    document.getElementById('ouvrir').href = 'zonigo://' + (valable ? '?invitation=' + code : '');
-  }
-  afficher();
-  addEventListener('hashchange', afficher);
-</script>
+<script src="/attente.js?v=20261224-1345"></script>
+<script src="/compteur.js?v=20261219-1030" defer></script>
 </body>
 </html>
