@@ -1081,6 +1081,7 @@ const SERVICES = {
   idfm: ['Gares et tracés des lignes (IDFM)', 'Position des gares, tronçons en panne'],
   meteofrance: ['Pluie (Météo-France)', 'Pluie en cours et dans l’heure'],
   apple_maps: ['Temps de trajet (Apple)', 'Minutes « avec le trafic »'],
+  google_routes: ['Durée d’une course (Google)', 'Trafic pour l’analyse d’une course'],
   geopf: ['Adresses (IGN)', 'Placer les événements et les manifestations sur la carte'],
 };
 
