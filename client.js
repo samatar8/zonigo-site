@@ -620,6 +620,7 @@
   let replie = false;
   let momentJoue = '';    // le trajet (départ et arrivée) dont le moment a déjà été joué : il ne se rejoue pas
   let momentEnCours = 0;  // la minuterie de secours du moment
+  let remontrerCarte = null;   // remet la vraie carte sous le prix déjà affiché ; posé par la feuille du trajet
   let finDuMoment = null; // ce qui termine le moment en cours (montre le prix, remonte la feuille) ; null hors d'un moment
   const reperes = [$('repereA'), $('repereB')];
   /** Efface le trajet tracé dans la ville et ses deux étiquettes. */
@@ -826,24 +827,46 @@
         if (moi !== numero || etat !== 'trajet') return;
         // Premier prix de ce trajet : il arrive comme un moment. Ensuite (autre heure, retour sur la feuille), il s'affiche simplement.
         const cle = lieux.depart.sceau + lieux.arrivee.sceau;
-        if (cle === momentJoue || calme.matches || document.documentElement.classList.contains('clavier')) { poserDevis(d); return; }
+        if (calme.matches || document.documentElement.classList.contains('clavier')) { poserDevis(d); return; }
         // Le client est encore dans une ligne (il règle l'heure, par exemple) : on ne lui retire pas la
         // feuille des mains. Le prix s'affiche, et le moment se joue quand il quitte la ligne.
         const enMain = document.activeElement;
         if (enMain instanceof HTMLInputElement && fiche.contains(enMain)) {
           poserDevis(d);
           enMain.addEventListener('blur', () => setTimeout(() => {
-            if (moi !== numero || etat !== 'trajet' || devis !== d || suite || momentJoue === cle || !fiche.classList.contains('ouverte')) return;
+            if (moi !== numero || etat !== 'trajet' || devis !== d || suite || !fiche.classList.contains('ouverte')) return;
             if (document.activeElement instanceof HTMLInputElement && fiche.contains(document.activeElement)) return;
+            // Trajet déjà montré (seule l'heure a changé) : la carte revient, sans rejouer le moment.
+            if (momentJoue === cle) { if (!document.documentElement.classList.contains('clavier')) reprendreCarte(d); return; }
             momentJoue = cle; jouerMoment(d, moi);
           }, 250), { once: true });
           return;
         }
+        // Même trajet repris après une modification (autre heure, par exemple) : la vraie carte revient en
+        // fondu avec le chemin déjà tracé, et le prix se replie dessous. On ne refait pas attendre la voiture.
+        if (cle === momentJoue) { reprendreCarte(d); return; }
         momentJoue = cle;
         jouerMoment(d, moi);
       } catch (e) {
         if (moi === numero) alerte.textContent = e.pourLeClient ?? 'Le prix n’a pas pu être calculé. Vérifiez votre connexion.';
       }
+    };
+
+    /** Le prix d'un trajet déjà montré : la carte et le chemin reviennent tout de suite (retour de Sam, 26/12). */
+    const reprendreCarte = (d) => {
+      const depart = lieux.depart, arrivee = lieux.arrivee;
+      // Les quartiers des lignes s'éteignent : sur la vraie carte, seul le trajet est éclairé.
+      [0, 1, 2].forEach((i) => V().lumiere('trajet' + i, 0, 0, false)); allumes[0] = allumes[1] = allumes[2] = true;
+      replie = true;
+      poserDevis(d);
+      let plan = null;
+      try { plan = window.__carte?.plan(depart, arrivee, bandeDuTrajet(), innerWidth, innerHeight) ?? null; } catch { plan = null; }
+      // Sans vraie carte (hors Île-de-France, fichier absent) : le prix replié suffit, comme avant.
+      if (!plan) return;
+      V().carte(plan);
+      V().tracer(plan.a, plan.b, null, plan.chemin); V().boucler();
+      poserRepere(reperes[0], bref(depart.nom), plan.a, plan.b);
+      poserRepere(reperes[1], bref(arrivee.nom), plan.b, plan.a);
     };
 
     /**
@@ -1076,9 +1099,17 @@
       bouton('Annuler', () => { clearTimeout(attente); numero++; etat = 'menu'; fermerFiche(); oterTrace(); V().eteindre(); setTimeout(menu, 350); }, 'lien')), formulaire);
     etat = 'trajet';
     // La feuille revient après un refus : le prix déjà reçu (ou mis à jour par le serveur) est remontré.
-    if (devis) poserDevis(devis); else void chiffrer();
+    // Feuille rouverte après « Annuler » ou après un refus : la vraie carte et le chemin reviennent avec le prix
+    // (demandé par Sam le 26/12). Sans trajet complet ou avec les animations réduites, le prix seul.
+    if (devis && lieux.depart && lieux.arrivee && !calme.matches) {
+      allumes[0] = allumes[1] = allumes[2] = true;   // la ville ne montre que le trajet, pas les quartiers des lignes
+      momentJoue = lieux.depart.sceau + lieux.arrivee.sceau;
+      reprendreCarte(devis);
+    } else if (devis) poserDevis(devis); else void chiffrer();
+    // Clavier refermé ou écran tourné : la carte, effacée parce que ses points ne tombaient plus juste, revient.
+    remontrerCarte = () => { if (etat === 'trajet' && devis && replie && lieux.depart && lieux.arrivee && !finDuMoment) reprendreCarte(devis); };
     // Quand la feuille a fini de monter : la voiture vient se garer près d'elle, puis la ville suit ce qui est déjà écrit.
-    setTimeout(() => { if (etat !== 'trajet') return; if (!calme.matches) { const q = quartier(0); V().aller(q.x, q.y); } animerTrajet(); }, 450);
+    setTimeout(() => { if (etat !== 'trajet') return; if (!calme.matches && !(devis && replie)) { const q = quartier(0); V().aller(q.x, q.y); } animerTrajet(); }, 450);
   }
 
   /** Le prénom, pour s'adresser au client : le premier mot de son nom. */
@@ -1586,9 +1617,13 @@
     oterTrace();
     V().oterPoint();
     if (etat === 'menu') poserAppat();
-    if (etat === 'trajet') allumes.forEach((oui, i) => { if (oui) { const q = quartier(i); V().lumiere('trajet' + i, q.x, q.y, true); } });
+    // Sous un prix déjà affiché, c'est la vraie carte qui revient ; sinon, les quartiers des lignes remplies.
+    const carteAttendue = etat === 'trajet' && devis && replie && !calme.matches && !document.documentElement.classList.contains('clavier');
+    if (etat === 'trajet' && !carteAttendue) allumes.forEach((oui, i) => { if (oui) { const q = quartier(i); V().lumiere('trajet' + i, q.x, q.y, true); } });
+    if (carteAttendue) remontrerCarte?.();
   }
-  addEventListener('resize', () => setTimeout(replacer, 200));
+  let apresTaille = 0;   // un seul replacement, même si la taille change plusieurs fois de suite
+  addEventListener('resize', () => { clearTimeout(apresTaille); apresTaille = setTimeout(replacer, 200); });
   // Sur iPhone, le clavier passe par-dessus la page sans la redimensionner : on remonte la feuille
   // juste au-dessus de lui, pour que les lignes et le bouton restent visibles pendant la saisie.
   if (window.visualViewport) {
