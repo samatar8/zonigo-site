@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ma carte à imprimer</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0A0F1E">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://fmbbmvmkrtfrdrekoggk.supabase.co; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="/media/logo.png">
+<link rel="stylesheet" href="/carte.css?v=20261225-1">
+<!-- Carte à imprimer du chauffeur (décision K2 du 25/12/2026) : zonigo.fr/carte?k=<code>, ouverte depuis
+     « Mes clients » dans l'app. Une feuille A4 de 10 cartes avec son QR code, à découper.
+     Le texte de la carte est neutre (« votre chauffeur. Scannez. ») : il reste juste quel que soit le
+     réglage du QR code (avis ou contact), donc la carte n'est jamais à réimprimer.
+     Ni compte, ni cookie, ni ressource extérieure. Seul échange : la fiche du chauffeur (lecture). -->
+</head>
+<body>
+<header id="haut">
+  <h1 id="titre">Un instant…</h1>
+  <p id="aide"></p>
+  <button type="button" id="imprimer" hidden>Imprimer ma carte</button>
+</header>
+<main id="feuille" aria-label="Aperçu de la feuille de 10 cartes"></main>
+<script src="/qr.js?v=20261225-1"></script>
+<script src="/carte.js?v=20261225-1"></script>
+</body>
+</html>

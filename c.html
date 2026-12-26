@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Votre chauffeur</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0A0F1E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://fmbbmvmkrtfrdrekoggk.supabase.co; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="/media/logo.png">
+<link rel="stylesheet" href="/client.css?v=20261226-11">
+<!-- Page du client d'un chauffeur (décision K1 du 25/12/2026) : zonigo.fr/c?k=<code>, ouverte par le QR code
+     du chauffeur. Le CHAUFFEUR est en avant (son nom, son véhicule) ; ZoniGo ne signe qu'en bas.
+     Le client peut réserver un trajet et voit son prix tout de suite (K4 : tout sur une feuille, la ville s'anime toute seule pendant qu'il écrit),
+     voir la fiche du chauffeur, ou conduire la voiture pour dire ce qu'il a apprécié.
+     Ni compte, ni cookie, ni ressource extérieure. Seuls échanges : la fiche du chauffeur (lecture),
+     l'avis du client et sa réservation (envois), par /client.js. Après un changement de client.js, ville-client.js ou
+     client.css, changer leur « ?v= ». -->
+</head>
+<body>
+<canvas id="ville" aria-label="Paris la nuit. Glissez le doigt pour conduire la voiture jusqu'au point jaune."></canvas>
+<main>
+  <button class="marque" type="button" id="chauffeur" hidden><span class="objet sceau" id="sceau" aria-hidden="true"></span><span class="nom"><span id="nom"></span><small id="vehicule"></small></span><span class="plus" aria-hidden="true">Son parcours</span></button>
+  <h1 id="titre">Un instant…</h1>
+  <p id="guide"></p>
+</main>
+<div id="avis" role="group" aria-label="Ce que vous avez apprécié">
+  <div class="pose"><button class="plaque objet" type="button" aria-pressed="false" data-id="conduite" data-m="Même conduite">La conduite</button></div>
+  <div class="pose"><button class="plaque objet" type="button" aria-pressed="false" data-id="voiture" data-m="Même voiture">La voiture</button></div>
+  <div class="pose"><button class="plaque objet" type="button" aria-pressed="false" data-id="ponctualite" data-m="Même ponctualité">La ponctualité</button></div>
+  <div class="pose"><button class="plaque objet" type="button" aria-pressed="false" data-id="ambiance" data-m="Même ambiance">L'ambiance</button></div>
+  <div class="pose"><button class="plaque objet" type="button" aria-pressed="false" data-id="discretion" data-m="Même discrétion">La discrétion</button></div>
+</div>
+<div class="pose" id="poseEtiquette"><button id="etiquette" type="button">Par ici</button></div>
+<div id="fiche" role="dialog" aria-live="polite"></div>
+<div id="pied"><img src="/media/logo.png" alt="">Propulsé par ZoniGo · <a href="/confidentialite#clients">Confidentialité</a></div>
+<script src="/client.js?v=20261226-11"></script>
+<script src="/ville-client.js?v=20261226-11"></script>
+</body>
+</html>

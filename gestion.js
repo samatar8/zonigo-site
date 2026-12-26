@@ -63,6 +63,7 @@ const TRACES = {
   lieux: 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   chauffeurs: 'M5 16v-4l2-5h10l2 5v4M3 16h18M7 16v3M17 16v3M6 12h12',
   avis: 'M4 5h16v11H10l-4 4v-4H4z',
+  pages: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h3v3h-3zM20 14v6h-6',
   utilisation: 'M4 20h16M5 16l4-5 4 3 6-8',
   fonctionnalites: 'M9 18h6M10 21h4M8.5 15C7 13.8 6 12 6 10a6 6 0 1 1 12 0c0 2-1 3.8-2.5 5z',
   couts: 'M17 6.5A6.5 6.5 0 1 0 17 17.5M4 10.5h9M4 13.5h8',
@@ -250,6 +251,7 @@ const RUBRIQUES = [
   ['lieux', 'Lieux', pageLieux, 'Sur la carte'],
   ['chauffeurs', 'Chauffeurs', pageChauffeurs, 'Communauté'],
   ['avis', 'Feedbacks et signaux', pageAvis, 'Communauté'],
+  ['pages', 'Pages des clients', pagePagesClients, 'Communauté'],
   ['utilisation', 'Utilisation', pageUtilisation, 'L’app'],
   ['fonctionnalites', 'Fonctionnalités à venir', pageFonctionnalites, 'L’app'],
   ['couts', 'Coûts et offres', pageCouts, 'L’app'],
@@ -662,6 +664,38 @@ async function pageChauffeurs() {
   recherche.addEventListener('input', dessiner);
   dessiner();
   return [el('div', { class: 'barre' }, recherche), zone];
+}
+
+// --- Pages des clients (décision K1, 25/12/2026) -----------------------------------------------------
+
+const CATEGORIES_PAGE = { berline: 'Berline', van: 'Van', suv: 'SUV', break: 'Break' };
+const ENERGIES_PAGE = { electrique: 'électrique', hybride: 'hybride', thermique: '' };
+
+/**
+ * Les fiches que les chauffeurs montrent à leurs clients (zonigo.fr/c). On y voit le nombre d'avis
+ * reçus, jamais leur contenu : les avis d'un client ne sont lus que par son chauffeur.
+ * Une page peut être cachée (bo_page_client, inscrit au journal). Tout couper : réglage `page_client_active`.
+ */
+async function pagePagesClients() {
+  const pages = await faire('bo_pages_clients');
+  const basculer = async (p) => {
+    const cacher = !p.masquee;
+    if (cacher && !(await demander(`Cacher la page de ${p.pseudo} ?`, 'Son QR code ne mènera plus à sa page. Sa fiche et ses avis sont gardés.', 'Cacher'))) return;
+    await faire('bo_page_client', { p_chauffeur: p.chauffeur_id, p_masquee: cacher });
+    dire(cacher ? `La page de ${p.pseudo} est cachée.` : `La page de ${p.pseudo} est de nouveau visible.`);
+    await ouvrir('pages');
+  };
+  return [
+    el('p', { class: 'doux' }, 'Les fiches que les chauffeurs montrent à leurs clients. Tu vois le nombre d’avis et de réservations, et si le chauffeur a réglé son propre tarif, pas leur contenu : seul le chauffeur les lit.'),
+    tableau(['Chauffeur', 'Véhicule', 'Avis', 'Réservations', 'État', ''], pages.map((p) => [
+      nomme(p.pseudo, `@${p.identifiant}, affiché « ${p.nom} »`, `Créée le ${jour(p.cree_le.slice(0, 10))}`),
+      nomme(p.vehicule, [CATEGORIES_PAGE[p.categorie] ?? p.categorie, ENERGIES_PAGE[p.energie] ?? ''].filter(Boolean).join(' ')),
+      `${p.avis} reçu${p.avis > 1 ? 's' : ''}`,
+      nomme(`${p.demandes ?? 0} reçue${p.demandes > 1 ? 's' : ''}`, p.tarif_regle ? 'Tarif réglé par le chauffeur' : 'Tarif : préréglage'),
+      p.masquee ? etiquette('Cachée', 'erreur') : p.publiee ? etiquette('En ligne', 'ok') : etiquette('Retirée par le chauffeur'),
+      actions(bouton(p.masquee ? 'Remontrer' : 'Cacher', () => basculer(p).catch((e) => dire(e.message)), p.masquee ? '' : 'danger')),
+    ]), 'Aucun chauffeur n’a encore créé sa page.'),
+  ];
 }
 
 // --- Feedbacks et signaux --------------------------------------------------------------------------
@@ -1182,7 +1216,7 @@ const ACTIONS = {
   chauffeur_suspendu: 'Chauffeur suspendu', chauffeur_banni: 'Chauffeur banni', chauffeur_actif: 'Chauffeur réactivé',
   invitations_donnees: 'Invitation donnée', signal_retire: 'Signal retiré', source_relire: 'Page relue', source_pause: 'Page en pause',
   source_reprendre: 'Page reprise', veille_lancee: 'Passage lancé', reglage: 'Réglage changé', avis_traite: 'Feedback traité',
-  offre_modifiee: 'Offre modifiée',
+  offre_modifiee: 'Offre modifiée', page_client_cachee: 'Page d’un chauffeur cachée', page_client_montree: 'Page d’un chauffeur remontrée',
   manifestation_publie: 'Manifestation publiée', manifestation_masque: 'Manifestation cachée', manifestation_a_verifier: 'Manifestation remise à vérifier',
   fonctionnalite_ajoutee: 'Idée ajoutée', fonctionnalite_modifiee: 'Fonctionnalité modifiée',
   avis_a_traiter: 'Feedback remis à traiter', compte_supprime_par_chauffeur: 'Compte supprimé par le chauffeur',

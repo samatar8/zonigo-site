@@ -1,0 +1,29 @@
+/* Carte à imprimer du chauffeur (carte.html). À l'écran : fond de nuit autour de la feuille.
+   Sur le papier : seulement la feuille, cartes blanches (peu d'encre, QR code bien lisible). */
+@font-face { font-family:Jakarta; font-weight:800; font-display:swap; src:url(/theme/jakarta-800.ttf) format("truetype"); }
+* { box-sizing:border-box; margin:0; }
+body { background:#0A0F1E; color:#EEF1FB; font-family:Jakarta, system-ui, sans-serif; font-weight:800; padding:1.2rem; }
+header { max-width:34rem; margin:0 auto 1.2rem; display:grid; gap:.7rem; }
+h1 { font-size:1.6rem; line-height:1.15; }
+#aide { font-size:.95rem; line-height:1.4; color:#B9C3EA; }
+button { font:inherit; font-size:1rem; min-height:3.1rem; border-radius:1.1rem; border:0; background:#FFC454; color:#0A0F1E; padding:0 1rem; }
+button:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+/* La feuille : 2 colonnes de 5 cartes de 95 x 52 mm (proche d'une carte de visite), avec de la marge en bas de page. */
+#feuille { width:190mm; max-width:100%; margin:0 auto; background:#fff; display:grid; grid-template-columns:repeat(2, 1fr); gap:0; }
+#feuille:empty { display:none; }
+.carte { color:#0A0F1E; height:52mm; padding:5mm; display:flex; align-items:center; gap:4mm; border:0.3mm dashed #9AA3BF; overflow:hidden; }
+.carte svg { width:36mm; height:36mm; flex:none; }
+.carte div { min-width:0; }
+.carte strong { display:block; font-size:13pt; line-height:1.15; overflow-wrap:anywhere; }
+.carte b { display:block; font-size:13pt; line-height:1.15; color:#B77A00; }
+.carte p { font-size:8pt; line-height:1.3; margin-top:2mm; color:#3A4263; overflow-wrap:anywhere; }
+.carte small { display:block; font-size:7pt; margin-top:2mm; color:#3A4263; }
+/* Écran étroit : la feuille est réduite pour tenir, l'impression garde les vraies tailles. */
+@media screen and (max-width:200mm) { #feuille { zoom:.5; } }
+@media print {
+  @page { size:A4; margin:10mm; }
+  body { background:#fff; padding:0; }
+  header { display:none; }
+  #feuille { zoom:1; width:190mm; }
+  .carte { break-inside:avoid; }
+}
