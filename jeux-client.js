@@ -23,9 +23,11 @@
   function voiture(g, c, x, y, angle) {
     g.save(); g.translate(x, y); g.rotate(angle);
     rond(g, -15, -25, 30, 50, 10); g.fillStyle = c.client; g.fill();
-    rond(g, -12, -22, 24, 44, 8); g.fillStyle = c.blanc; g.fill();
-    g.fillStyle = c.bande; g.fillRect(-4, -22, 8, 44);
-    rond(g, -9, -13, 18, 11, 3); g.fillStyle = c.vitre; g.fill();
+    // La même voiture que dans la ville : la couleur de celle du chauffeur (K16). Sans couleur connue, blanche à bande bleue.
+    const robe = window.__ville?.robe?.() ?? { caisse: c.blanc, bande: true, fonce: false };
+    rond(g, -12, -22, 24, 44, 8); g.fillStyle = robe.bande ? c.blanc : robe.caisse; g.fill();
+    if (robe.bande) { g.fillStyle = c.bande; g.fillRect(-4, -22, 8, 44); }
+    rond(g, -9, -13, 18, 11, 3); g.fillStyle = robe.fonce ? '#7C8DBD' : c.vitre; g.fill();
     g.restore();
   }
   /** Un client qui attend : un rond plein dans un halo. `vie` de 1 (il vient d'arriver) à 0 (il s'en va). */

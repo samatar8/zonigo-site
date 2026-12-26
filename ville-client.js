@@ -611,6 +611,10 @@
   let salut = 0;      // secondes d'appels de phares qui restent
   window.__ville = {
     auto,
+    /** La voiture prend la couleur et la forme de celle du chauffeur (couleur en clair, catégorie de la fiche). */
+    peindre,
+    /** La robe de la voiture (couleur de la caisse, foncée ou non, bande) : les mini-jeux dessinent la même. */
+    robe: () => robe,
     /** Allume ou éteint le quartier d'un avis. */
     /** `neuf` : le quartier attend la voiture ; à son passage, il éclate en étincelles (voir `feterQuartiers`). */
     lumiere(id, x, y, oui) { fixes = fixes.filter((f) => f.id !== id); if (oui) { fixes.push({ id, x, y, r: 20, neuf: true }); ondes.push({ x, y, t: 0.35 }); } },
@@ -876,6 +880,50 @@
     m.restore();
   }
 
+  // ---------- La voiture du chauffeur : sa couleur et sa forme (K16) ----------
+  // Le client reconnaît la voiture qui viendra le chercher. Liste des formes identique aux catégories de la fiche.
+  const FORMES = {
+    berline: { l: 52, h: 24, r: 8, toit: [-12, 15] },
+    break: { l: 54, h: 24, r: 7, toit: [-17, 20] },
+    suv: { l: 54, h: 26, r: 7, toit: [-14, 18] },
+    van: { l: 58, h: 27, r: 5, toit: [-19, 27] },
+  };
+  // La couleur est écrite librement par le chauffeur (« Noire », « Blanche », « Gris anthracite ») : on y cherche
+  // un mot connu, masculin ou féminin, singulier ou pluriel. Le premier trouvé gagne, du plus précis au plus général.
+  // Rien de reconnu : la voiture blanche à bande bleue.
+  const TEINTES = [
+    ['anthracites?', '#3B3F4A'], ['bordeaux', '#7A1F2B'], ['marines?', '#1B2A5C'], ['noire?s?|black', '#23262F'],
+    ['blanc(he)?s?', '#F4F6FF'], ['argent(ee?)?s?', '#C3C9D6'], ['grise?s?', '#7B8290'], ['bleue?s?', '#2557D6'], ['rouges?', '#C0392B'],
+    ['verte?s?', '#2E7D4F'], ['beiges?|sables?|champagnes?', '#D9C7A3'], ['marrons?|brune?s?', '#6B4A2F'],
+    ['jaunes?|or|doree?s?', '#E0A030'], ['oranges?', '#E07B20'], ['violet(te)?s?', '#6B3FA0'],
+  ];
+  const ROBE_PAR_DEFAUT = { caisse: '#F4F6FF', toit: '#DCE3FB', fonce: false, bande: true, forme: 'berline' };
+  let robe = ROBE_PAR_DEFAUT;
+  const enRvb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  /** Mélange une couleur avec du noir (`vers` = 0) ou du blanc (`vers` = 255). */
+  const melange = (hex, vers, part) => '#' + enRvb(hex).map((n) => Math.round(n + (vers - n) * part).toString(16).padStart(2, '0')).join('').toUpperCase();
+  /** Choisit la peinture d'après les mots du chauffeur. `null` si aucune couleur n'est reconnue. */
+  function teinteDe(couleur) {
+    const mots = String(couleur ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    // Mot entier seulement : « or » ne doit pas être trouvé dans « bordeaux » ou « orange ».
+    const a = (motif) => new RegExp('(^|[^a-z])(' + motif + ')([^a-z]|$)').test(mots);
+    const trouve = TEINTES.find(([motif]) => a(motif));
+    if (!trouve) return null;
+    // « Gris foncé », « bleu nuit », « vert clair » : la teinte s'assombrit ou s'éclaircit.
+    if (a('fonce|foncee?s?|sombres?|nuit|minuit')) return melange(trouve[1], 0, 0.45);
+    if (a('claire?s?|pale?s?')) return melange(trouve[1], 255, 0.4);
+    return trouve[1];
+  }
+  const luminance = (hex) => { const [r, g, b] = enRvb(hex).map((n) => n / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  /** Une couleur est-elle foncée ? Anthracite, bordeaux et marron le sont : sans liseré clair, ils se perdent dans la nuit. */
+  const estFonce = (hex) => luminance(hex) < 0.32;
+  function peindre(couleur, forme) {
+    const caisse = teinteDe(couleur), f = FORMES[forme] ? forme : 'berline';
+    if (!caisse) { robe = { ...ROBE_PAR_DEFAUT, forme: f }; return; }
+    const fonce = estFonce(caisse);
+    // Le toit : plus clair que la caisse sur une voiture foncée ou colorée, bleuté sur une voiture très claire (sinon il ne se voit pas).
+    robe = { caisse, toit: fonce ? melange(caisse, 255, 0.14) : luminance(caisse) > 0.7 ? melange(caisse, 60, 0.12) : melange(caisse, 255, 0.45), fonce, bande: false, forme: f };
+  }
   function dessinerVoiture() {
     ctx.save();
     ctx.translate(auto.x, auto.y); ctx.rotate(auto.a); ctx.scale(taille, taille);
@@ -891,19 +939,25 @@
       if (ctx.roundRect) ctx.roundRect(x, y, l, h, r); else ctx.rect(x, y, l, h);
       ctx.fill();
     };
-    boite(-27, -13.5, 55, 29, 9, 'rgba(0,0,0,.4)');
-    for (const [x, y, braque] of [[14, -11.5, 1], [14, 11.5, 1], [-15, -11.5, 0], [-15, 11.5, 0]]) {
+    // La forme suit la catégorie du chauffeur : `l` et `h` la caisse, `r` ses coins, `toit` le début et la longueur du toit.
+    const F = FORMES[robe.forme] ?? FORMES.berline, d = F.l / 2, m = F.h / 2;
+    boite(-d - 1, -m - 1.5, F.l + 3, F.h + 5, F.r + 1, 'rgba(0,0,0,.4)');
+    for (const [x, y, braque] of [[d - 12, -m + 0.5, 1], [d - 12, m - 0.5, 1], [-d + 11, -m + 0.5, 0], [-d + 11, m - 0.5, 0]]) {
       ctx.save(); ctx.translate(x, y); ctx.rotate(braque * auto.roues);
       boite(-5, -2.5, 10, 5, 2, '#05070F'); ctx.restore();
     }
-    boite(-26, -12, 52, 24, 8, '#F4F6FF');
-    boite(-26, -2.2, 52, 4.4, 0, '#2557D6');
-    boite(3, -9.5, 9, 19, 4, '#141C38');
-    boite(-19, -9, 6, 18, 3, '#141C38');
-    boite(-12, -9, 15, 18, 3.5, '#DCE3FB');
-    boite(-7, -5, 5, 10, 2, '#FFC454');
-    boite(22, -10, 4, 5, 2, '#FFE9B8'); boite(22, 5, 4, 5, 2, '#FFE9B8');
-    boite(-26.5, -10, 3, 5, 1.5, '#FF5A5F'); boite(-26.5, 5, 3, 5, 1.5, '#FF5A5F');
+    // Une carrosserie foncée garde un liseré clair : sans lui, elle disparaît dans la ville de nuit.
+    if (robe.fonce) boite(-d - 1.2, -m - 1.2, F.l + 2.4, F.h + 2.4, F.r + 1, jour ? '#0A0F1E' : '#C9D2F2');
+    boite(-d, -m, F.l, F.h, F.r, robe.caisse);
+    // Sans couleur connue, la voiture garde la bande bleue de ZoniGo.
+    if (robe.bande) boite(-d, -2.2, F.l, 4.4, 0, '#2557D6');
+    const vitre = robe.fonce ? '#7C8DBD' : '#141C38', v = m - 2.6;
+    boite(F.toit[0] + F.toit[1], -v - 0.4, 9, 2 * v + 0.8, 4, vitre);        // le pare-brise
+    boite(F.toit[0] - 7, -v, 6, 2 * v, 3, vitre);                             // la lunette arrière
+    boite(F.toit[0], -v, F.toit[1], 2 * v, 3.5, robe.toit);
+    boite(F.toit[0] + F.toit[1] / 2 - 2.5, -5, 5, 10, 2, '#FFC454');          // le repère jaune sur le toit, signature de la page
+    boite(d - 4, -m + 2, 4, 5, 2, '#FFE9B8'); boite(d - 4, m - 7, 4, 5, 2, '#FFE9B8');
+    boite(-d - 0.5, -m + 2, 3, 5, 1.5, '#FF5A5F'); boite(-d - 0.5, m - 7, 3, 5, 1.5, '#FF5A5F');
     ctx.restore();
   }
 

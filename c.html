@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://fmbbmvmkrtfrdrekoggk.supabase.co; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="/media/logo.png">
-<link rel="stylesheet" href="/client.css?v=20261226-28">
+<link rel="stylesheet" href="/client.css?v=20261226-30">
 <!-- Page du client d'un chauffeur (décision K1 du 25/12/2026) : zonigo.fr/c?k=<code>, ouverte par le QR code
      du chauffeur. Le CHAUFFEUR est en avant (son nom, son véhicule) ; ZoniGo ne signe qu'en bas.
      Le client peut réserver un trajet et voit son prix tout de suite (K4 : tout sur une feuille, la ville s'anime toute seule pendant qu'il écrit),
@@ -25,7 +25,7 @@
 <canvas id="jeux" hidden aria-label="Le jeu en cours. Il se joue au doigt."></canvas>
 <main>
   <div class="haut">
-  <button class="marque" type="button" id="chauffeur" hidden><span class="objet sceau" id="sceau" aria-hidden="true"></span><span class="nom"><span id="nom"></span><small id="vehicule"></small></span><span class="plus" aria-hidden="true">Son profil</span></button>
+  <button class="marque" type="button" id="chauffeur" hidden><span class="objet sceau" id="sceau" aria-hidden="true"></span><span class="nom"><span id="nom"></span><small id="vehicule"></small><small id="preuve" hidden></small></span><span class="plus" aria-hidden="true">Son profil</span></button>
   <button class="mode" type="button" id="mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="soleil" cx="12" cy="12" r="4.6"/><path class="soleil" d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8"/><path class="lune" d="M20 14.2A8.3 8.3 0 0 1 9.8 4 8.3 8.3 0 1 0 20 14.2z"/></svg></button>
   </div>
   <h1 id="titre">Un instant…</h1>
@@ -52,10 +52,10 @@
 <div class="pose" id="poseAppat"><button id="appat" type="button" hidden><span class="cadeau" aria-hidden="true"><i></i><b></b></span><span class="mots"><span id="appatMot"></span><span id="appatSous"></span></span></button></div>
 <div class="pose" id="poseEtiquette"><button id="etiquette" type="button">Par ici</button></div>
 <div id="fiche" role="dialog" aria-live="polite"></div>
-<div id="pied"><img src="/media/logo.png" alt="">Propulsé par ZoniGo · <a href="/confidentialite#clients">Confidentialité</a></div>
-<script src="/client.js?v=20261226-28"></script>
-<script src="/ville-client.js?v=20261226-28"></script>
-<script src="/carte-client.js?v=20261226-28"></script>
-<script src="/jeux-client.js?v=20261226-28" defer></script>
+<div id="pied"><img src="/media/logo.png" alt=""><a href="/">Propulsé par ZoniGo</a> · <a href="/confidentialite#clients">Confidentialité</a></div>
+<script src="/client.js?v=20261226-30"></script>
+<script src="/ville-client.js?v=20261226-30"></script>
+<script src="/carte-client.js?v=20261226-30"></script>
+<script src="/jeux-client.js?v=20261226-30" defer></script>
 </body>
 </html>

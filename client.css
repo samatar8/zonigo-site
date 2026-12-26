@@ -89,6 +89,24 @@ button, input, a.bouton { font:inherit; font-size:1.05rem; min-height:3.1rem; wi
 a.bouton { display:flex; align-items:center; justify-content:center; text-decoration:none; }
 button.fort, a.bouton.fort { background:#FFC454; border-color:#FFC454; color:#0A0F1E; }
 button.lien { border:0; min-height:2.75rem; color:#B9C3EA; text-decoration:underline; text-underline-offset:3px; }
+/* « Votre destination » (K16) : le bouton d'entrée a l'allure d'une ligne à remplir, avec une flèche jaune au bout.
+   Il répond à la question du titre et ouvre la feuille du trajet sur l'arrivée. */
+button.destination { display:flex; align-items:center; justify-content:space-between; min-height:3.5rem; padding:0 .45rem 0 1.15rem; text-align:left; font-size:1.12rem; color:#B9C3EA; background:#0E1530; border:2px solid #FFC454; }
+button.destination i { flex:none; position:relative; width:2.6rem; height:2.6rem; border-radius:50%; background:#FFC454; }
+button.destination i::before { content:''; position:absolute; left:50%; top:50%; width:.9rem; height:2px; margin:-1px 0 0 -.5rem; background:#0A0F1E; border-radius:1px; }
+button.destination i::after { content:''; position:absolute; left:50%; top:50%; width:.5rem; height:.5rem; margin:-.3rem 0 0 -.12rem; border-top:2px solid #0A0F1E; border-right:2px solid #0A0F1E; transform:rotate(45deg); }
+/* La ligne invisible qui prend le clavier pendant le geste (iPhone) : fixée en haut pour que la page ne glisse pas,
+   16 px de police pour que Safari ne zoome pas. */
+input.relais { position:fixed; top:0; left:0; width:1px; height:1px; min-height:0; margin:0; padding:0; border:0; opacity:0; font-size:16px; pointer-events:none; }
+html.jour button.destination { color:#4A5375; background:#FFFFFF; border-color:#0A0F1E; }
+.choix button.lien { font-size:1rem; color:#DCE3FB; }
+html.jour .choix button.lien { color:#1B2550; }
+/* La preuve sous la voiture : note et courses déclarées par le chauffeur, en jaune (brun de jour). */
+.nom small#preuve { color:#FFC454; font-size:.8rem; white-space:normal; }
+html.jour .nom small#preuve { color:#8A5200; }
+/* Très petit écran : la voiture prend déjà trois lignes, la preuve reste dans « Son profil ». */
+@media (max-width:359px) { .nom small#preuve { display:none; } }
+#pied a[href="/"] { text-decoration:none; }
 input { margin-top:.9rem; -webkit-user-select:text; user-select:text; }
 input::placeholder { color:#8C97BD; }
 button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid #FFC454; outline-offset:3px; }

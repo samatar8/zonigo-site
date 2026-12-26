@@ -183,6 +183,9 @@
   /** Badges que le chauffeur a choisis pour son parcours. Liste identique à la base (enregistrer_parcours_client). */
   const BADGES = { ponctuel: 'Ponctuel', conduite_souple: 'Conduite souple', voiture_impeccable: 'Voiture impeccable', discret: 'Discret', serviable: 'Serviable', anglais: 'Parle anglais' };
   /** « Toyota Camry noire » : la voiture telle que le client la cherchera. */
+  /** « ★ 4,9 · 3 200 courses déclarées » : seulement ce que le chauffeur a déclaré, et la page le dit (choix de Sam, 26/12). */
+  const preuveEnClair = () => { const p = chauffeur.parcours ?? {}; return [p.note ? `★ ${String(p.note).replace('.', ',')}` : '', p.courses ? `${nombre(p.courses)} course${p.courses > 1 ? 's' : ''} déclarée${p.courses > 1 ? 's' : ''}` : p.note ? 'note déclarée' : ''].filter(Boolean).join(' · '); };
+  const preuveEnMots = () => { const p = chauffeur.parcours ?? {}; return [p.note ? `noté ${String(p.note).replace('.', ',')} sur 5` : '', p.courses ? `${nombre(p.courses)} course${p.courses > 1 ? 's' : ''} déclarée${p.courses > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '); };
   const voitureEnClair = () => vehicule() + (chauffeur.couleur ? ` ${chauffeur.couleur.toLowerCase()}` : '');
   /** « 6 200 » : un grand nombre avec son espace. */
   const nombre = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
@@ -596,7 +599,7 @@
         mot ? el('figure', { class: 'mot' }, el('blockquote', {}, `«\u00A0${mot}\u00A0»`), el('figcaption', {}, `Écrit par ${chauffeur.nom}`)) : null,
         choix(boutonTrajet(),
           lesBons().length ? bouton('Mon dernier bon de commande', () => void voirBon(lesBons().at(-1), menu)) : null,
-          bouton('Donner un avis', () => { oterAppat(); fermerFiche(); V().eteindre(); plaques.forEach((b, i) => { b.classList.remove('choisi'); b.setAttribute('aria-pressed', 'false'); dedans[i] = false; }); manque = null; accueillir(); }, chauffeur.reservation ? undefined : 'fort')));
+          bouton('Donner un avis', () => { oterAppat(); fermerFiche(); V().eteindre(); plaques.forEach((b, i) => { b.classList.remove('choisi'); b.setAttribute('aria-pressed', 'false'); dedans[i] = false; }); manque = null; accueillir(); }, chauffeur.reservation ? 'lien' : 'fort')));
       etat = 'menu';
       // Le cadeau à gagner se pose dans la ville, entre le titre et la feuille (voir « Les trois jeux »).
       setTimeout(() => { if (etat === 'menu') poserAppat(); }, 450);
@@ -778,10 +781,27 @@
    * même quand une réservation est déjà en cours ; les réservations déjà faites se retrouvent juste dessous,
    * même si le chauffeur n'en prend plus de nouvelles.
    */
+  /**
+   * Sur iPhone, le clavier ne s'ouvre que pendant le geste du doigt. La feuille du trajet arrive 350 ms plus tard :
+   * une ligne invisible prend donc le clavier tout de suite, puis le passe à la ligne « Arrivée ».
+   */
+  function ouvrirDestination() {
+    arreterJeu();
+    const relais = el('input', { class: 'relais', type: 'text', tabindex: '-1', 'aria-label': 'Votre destination' });
+    fermerFiche();   // d'abord : fermer la feuille retire la main à ce qui l'avait
+    if (!trajet.arrivee) { document.body.append(relais); relais.focus({ preventScroll: true }); }
+    setTimeout(() => {
+      // Quoi qu'il arrive à la feuille, la ligne invisible ne reste pas : elle garderait le clavier ouvert.
+      try { lancerTrajet(); if (relais.isConnected && !trajet.arrivee) $('trajet-arrivee')?.focus({ preventScroll: true }); } finally { relais.remove(); }
+    }, 350);
+  }
   function boutonTrajet() {
     const n = lesSuivis().length;
     const reserver = chauffeur.reservation
-      ? bouton(aCadeau() ? `Réserver avec −${chauffeur.cadeau} %` : 'Réserver un trajet', () => { arreterJeu(); fermerFiche(); setTimeout(lancerTrajet, 350); }, 'fort')
+      // Le titre demande « Où est-ce que je vous emmène ? » : la réponse s'écrit ici (K16). Le bouton a l'allure d'une
+      // ligne à remplir et ouvre la feuille du trajet, le curseur déjà sur l'arrivée.
+      ? el('button', { type: 'button', class: 'destination', 'aria-label': aCadeau() ? `Votre destination, −${chauffeur.cadeau} % : réserver un trajet avec votre réduction` : 'Votre destination : réserver un trajet', onclick: ouvrirDestination },
+        el('span', {}, aCadeau() ? `Votre destination · −${chauffeur.cadeau} %` : 'Votre destination'), el('i', { 'aria-hidden': 'true' }))
       : null;
     if (!n) return reserver;
     const voir = n === 1
@@ -1337,8 +1357,9 @@
     appat.classList.toggle('libre', !cadeau);
     // Déjà joué sur ce téléphone (un record existe) : le bouton reste, mais ne se trémousse plus.
     appat.classList.toggle('calme', Object.keys(JEUX).some((cle) => lireRecord(cle) > 0));
-    $('appatMot').textContent = cadeau && calme.matches ? 'Votre cadeau' : 'Jouez';
-    $('appatSous').textContent = !cadeau ? '3 mini-jeux' : calme.matches ? `−${chauffeur.cadeau} % sur votre premier trajet` : `pour recevoir votre cadeau : −${chauffeur.cadeau} %`;
+    // Le bénéfice d'abord, l'effort ensuite (K16) : « −10 % offerts », puis comment l'avoir.
+    $('appatMot').textContent = cadeau ? `−${chauffeur.cadeau} % offerts` : 'Jouez';
+    $('appatSous').textContent = !cadeau ? '3 mini-jeux' : calme.matches ? 'sur votre premier trajet' : 'sur votre 1er trajet, en jouant';
     appat.setAttribute('aria-label', !cadeau ? 'Jouer à un mini-jeu' : calme.matches ? `Débloquer mon cadeau : ${chauffeur.cadeau} % sur mon premier trajet` : `Jouer pour recevoir mon cadeau : ${chauffeur.cadeau} % sur mon premier trajet`);
     appat.hidden = false;
     // Accroché au bord haut de la feuille, à cheval dessus, calé à droite : il ne cache plus la carte
@@ -1660,7 +1681,13 @@
     // Une ligne courte (K8) : la voiture à reconnaître. La catégorie et le reste sont dans « Son parcours ».
     // Le nom, puis la voiture. « Votre chauffeur » n'est plus répété ici : le titre le dit juste en dessous.
     $('vehicule').textContent = voitureEnClair();
-    $('chauffeur').setAttribute('aria-label', `${chauffeur.nom}, votre chauffeur, ${voitureEnClair()}. Voir son profil`);
+    // La preuve, sous la voiture (K16) : la note et le nombre de courses que le chauffeur a déclarés dans
+    // « Mon parcours ». Rien de déclaré : pas de ligne. Le détail reste dans « Son profil ».
+    const preuve = preuveEnClair();
+    $('preuve').textContent = preuve; $('preuve').hidden = !preuve;
+    // La voiture qui roule dans la ville est la sienne : même couleur, même forme.
+    V()?.peindre(chauffeur.couleur, chauffeur.categorie);
+    $('chauffeur').setAttribute('aria-label', `${chauffeur.nom}, votre chauffeur, ${voitureEnClair()}${preuve ? `, ${preuveEnMots()}` : ''}. Voir son profil`);
     $('chauffeur').hidden = false;
     preparerIcone();
     if (chauffeur.photo === true) void montrerPhoto();
