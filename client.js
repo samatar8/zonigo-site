@@ -65,10 +65,10 @@
   boutonMode.addEventListener('click', () => {
     clair = !clair;
     try { localStorage.setItem(CLE_MODE, clair ? 'jour' : 'nuit'); } catch { /* navigation privée */ }
-    poserMode();
+    poserMode(); eclairerAccueil();
   });
   // Le téléphone passe en clair ou en sombre pendant la visite : la page suit, sauf si le client a choisi lui-même.
-  reglageClair.addEventListener?.('change', () => { if (modeChoisi() === null) { clair = reglageClair.matches; poserMode(); } });
+  reglageClair.addEventListener?.('change', () => { if (modeChoisi() === null) { clair = reglageClair.matches; poserMode(); eclairerAccueil(); } });
   const code = (adresse.get('k') ?? '').trim().toLowerCase();
   // « r » : la page a été gardée sur l'écran d'accueil, le client revient voir son chauffeur.
   const revient = adresse.get('r') === '1';
@@ -250,7 +250,9 @@
   function compter() {
     const n = choisis().length;
     guide.textContent = n === 0 ? 'Roulez jusqu’à ce qui vous a plu. Revenez dessus pour l’enlever.'
-      : (n === 1 ? '1 choisi. ' : n + ' choisis. ') + 'Revenez dessus pour enlever. Fini ? Le point jaune.';
+      : (n === 1 ? '1 choisi. ' : n + ' choisis. ') + 'Revenez dessus pour enlever. Fini ? Touchez « J’ai fini ».';
+    // Le bouton « J’ai fini » se remplit de jaune dès qu'un compliment est choisi : c'est l'étape suivante.
+    etiquette.classList.toggle('pret', n > 0);
   }
 
   /** La voiture s'arrête un instant sur une plaque : on la choisit ou on l'enlève. */
@@ -280,7 +282,8 @@
   // Au clavier ou au lecteur d'écran : les plaques et le point sont de vrais boutons
   plaques.forEach((b, i) => b.addEventListener('click', () => { if (etat === 'avis') basculer(i); }));
   addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow')) pret = true; });
-  etiquette.addEventListener('click', () => { if (etat === 'accueil' || etat === 'avis') V().aller(point.x, point.y); });
+  // « Par ici » envoie la voiture au point ; « J’ai fini » ouvre la suite tout de suite, sans attendre la voiture.
+  etiquette.addEventListener('click', () => { if (etat === 'accueil') V().aller(point.x, point.y); else if (etat === 'avis') proposer(); });
 
   // ---------- La feuille du bas ----------
 
@@ -327,7 +330,7 @@
     const v = V().auto;
     poses.forEach((p, i) => { dedans[i] = sur(p, v.x, v.y, 45); });
     poses.forEach((p, i) => setTimeout(() => p.classList.add('la'), 120 + i * 110));
-    etiquette.textContent = 'J’ai fini'; poseEtiquette.classList.add('la');
+    etiquette.textContent = 'J’ai fini'; etiquette.classList.add('fini'); poseEtiquette.classList.add('la');
     V().titre('Qu’avez-vous', `apprécié${prenom()} ?`);
     compter();
     setTimeout(() => V().titre(), 900);   // remesurer une fois les plaques en place
@@ -556,7 +559,7 @@
   /** Première visite : on apprend à conduire, puis les avis. */
   function accueillir() {
     etat = 'accueil'; placer();
-    etiquette.textContent = 'Par ici'; poseEtiquette.classList.add('la');
+    etiquette.textContent = 'Par ici'; etiquette.classList.remove('fini', 'pret'); poseEtiquette.classList.add('la');
     V().titre(`Je suis ${chauffeur.nom},`, 'votre chauffeur.');
     guide.textContent = 'Merci pour ce trajet. Glissez le doigt : la voiture vous suit jusqu’au point jaune.';
   }
@@ -565,13 +568,22 @@
    * L'arrivée sur la page, et là où l'on revient toujours : le chauffeur, et ce qu'on peut faire avec lui.
    * La réservation est en premier (K3) ; la fiche et l'avis sont juste à côté.
    */
+  /**
+   * La lumière de l'accueil pour un client qui revient. De jour, la ville est tout allumée, comme avant.
+   * De nuit, elle reste sombre : ce sont les phares qui la dévoilent (Sam, 26/12 : « la nuit ne
+   * s'illumine plus par les phares »). Elle ne s'allume en entier qu'en récompense (finalisée, avis, cadeau).
+   */
+  function eclairerAccueil() {
+    if (etat !== 'menu' || !V() || !(revient || installee())) return;
+    if (clair) V().toutAllumer(); else V().eteindre();
+  }
   function menu() {
     etat = 'menu';
     arreterJeu();
     poses.forEach((p) => p.classList.remove('la')); poseEtiquette.classList.remove('la');
     oterTrace();
     if (V()) V().oterPoint();
-    if (revient || installee()) V().toutAllumer();
+    eclairerAccueil();
     // Le chauffeur se présente comme tel dès le titre (demande de Sam, 26/12).
     V().titre(`${SALUT}.`, `C’est ${chauffeur.nom}, votre chauffeur.`);
     // Le mot d'accueil du chauffeur (K8), s'il en a écrit un : c'est lui qui parle, et c'est dit.
@@ -1307,33 +1319,49 @@
   // appel de phares. C'est un vrai bouton (clavier, lecteur d'écran).
   const poseAppat = $('poseAppat'), appat = $('appat');
   function oterAppat() { poseAppat.classList.remove('la'); appat.hidden = true; }
+  /** Sans cadeau à gagner, le même bouton invite simplement à jouer (sauf si le téléphone demande moins d'animations). */
+  const jeuLibre = () => !cadeauAGagner() && !calme.matches && !!window.__jeux;
   function poserAppat() {
-    if (!chauffeur || !cadeauAGagner() || !fiche.classList.contains('ouverte')) { oterAppat(); return; }
+    const cadeau = !!chauffeur && cadeauAGagner();
+    if (!chauffeur || (!cadeau && !jeuLibre()) || !fiche.classList.contains('ouverte')) { oterAppat(); return; }
     const haut = document.querySelector('main').getBoundingClientRect().bottom, bas = fiche.getBoundingClientRect().top;
-    // Pas la place entre le titre et la feuille (petit écran, long mot d'accueil) : le cadeau passe dans la feuille.
-    if (bas - haut < 96) {
+    // Pas la place entre le titre et la feuille (petit écran, long mot d'accueil) : le bouton passe dans la feuille.
+    if (bas - haut < 84) {
       oterAppat();
-      if (!fiche.querySelector('.jouer')) fiche.querySelector('.choix')?.append(bouton(calme.matches ? `Mon cadeau : −${chauffeur.cadeau} %` : `Jouer pour gagner −${chauffeur.cadeau} %`, jouerCadeau, 'jouer'));
+      const mot = !cadeau ? 'Jouer' : calme.matches ? `Mon cadeau : −${chauffeur.cadeau} %` : `Jouer pour recevoir mon cadeau : −${chauffeur.cadeau} %`;
+      if (!fiche.querySelector('.jouer')) fiche.querySelector('.choix')?.append(bouton(mot, jouerCadeau, 'jouer'));
       return;
     }
-    $('appatMot').textContent = calme.matches ? `Votre cadeau : −${chauffeur.cadeau} %` : `Jouez, gagnez −${chauffeur.cadeau} %`;
-    appat.setAttribute('aria-label', calme.matches ? `Débloquer mon cadeau : ${chauffeur.cadeau} % sur mon premier trajet` : `Jouer pour gagner ${chauffeur.cadeau} % sur mon premier trajet`);
-    poseAppat.style.setProperty('left', Math.round(innerWidth * 0.68) + 'px');
-    poseAppat.style.setProperty('top', Math.round((haut + bas) / 2) + 'px');
-    const deja = poseAppat.classList.contains('la');
+    fiche.querySelector('.jouer')?.remove();   // la place est revenue (écran tourné) : un seul bouton
+    // Le dessin et les mots suivent le contexte : une boîte et le cadeau à recevoir, ou une manette.
+    appat.classList.toggle('libre', !cadeau);
+    // Déjà joué sur ce téléphone (un record existe) : le bouton reste, mais ne se trémousse plus.
+    appat.classList.toggle('calme', Object.keys(JEUX).some((cle) => lireRecord(cle) > 0));
+    $('appatMot').textContent = cadeau && calme.matches ? 'Votre cadeau' : 'Jouez';
+    $('appatSous').textContent = !cadeau ? '3 mini-jeux' : calme.matches ? `−${chauffeur.cadeau} % sur votre premier trajet` : `pour recevoir votre cadeau : −${chauffeur.cadeau} %`;
+    appat.setAttribute('aria-label', !cadeau ? 'Jouer à un mini-jeu' : calme.matches ? `Débloquer mon cadeau : ${chauffeur.cadeau} % sur mon premier trajet` : `Jouer pour recevoir mon cadeau : ${chauffeur.cadeau} % sur mon premier trajet`);
     appat.hidden = false;
+    // Accroché au bord haut de la feuille, à cheval dessus, calé à droite : il ne cache plus la carte
+    // et reste toujours au même endroit, sous le pouce.
+    const cadre = fiche.getBoundingClientRect(), demi = appat.offsetWidth / 2;
+    poseAppat.style.setProperty('left', Math.round(Math.max(Math.max(12, cadre.left) + demi, Math.min(innerWidth - 12, cadre.right) - 16 - demi)) + 'px');
+    poseAppat.style.setProperty('top', Math.round(bas - 5) + 'px');
+    const deja = poseAppat.classList.contains('la');
     // Le bouton vient de réapparaître : la classe est posée à l'image suivante, pour que son arrivée s'anime.
     requestAnimationFrame(() => { if (etat === 'menu' && !appat.hidden) poseAppat.classList.add('la'); });
     if (!deja && !calme.matches) setTimeout(() => { if (etat === 'menu') V().saluer(); }, 500);
   }
-  /** Le client touche le cadeau : il choisit un jeu, et le cadeau est au bout de la partie, quel que soit le score. */
+  // Le fichier des jeux arrive après l'accueil sur un réseau lent : le bouton « Jouez » se pose à ce moment-là.
+  document.querySelector('script[src*="jeux-client"]')?.addEventListener('load', () => { if (etat === 'menu') poserAppat(); });
+  /** Le client touche le bouton : il choisit un jeu. S'il y a un cadeau, il est au bout de la partie, quel que soit le score. */
   function jouerCadeau() {
-    if (etat !== 'menu' || !cadeauAGagner()) return;
+    if (etat !== 'menu' || (!cadeauAGagner() && !jeuLibre())) return;
+    const cadeau = cadeauAGagner();
     oterAppat(); fermerFiche();
     // Moins d'animations demandées au téléphone : pas de jeu, le cadeau tout de suite.
-    if (calme.matches) { gagnerCadeau(null); return; }
+    if (calme.matches) { if (cadeau) gagnerCadeau(null); return; }
     V().eteindre();
-    choisirJeu(true);
+    choisirJeu(cadeau);
   }
   appat.addEventListener('click', jouerCadeau);
   /** Le cadeau est gagné : la ville s'allume, la boîte s'ouvre, et la remise se verra dans le prix. `score` : null sans partie. */
@@ -1563,6 +1591,7 @@
    * s'imprime (voir client.css). `retour` : où revenir en fermant.
    */
   async function voirBon(jeton, retour) {
+    oterAppat();   // le bouton de jeu de l'accueil ne reste pas posé sur le bon
     etat = 'question';
     let b;
     try { b = await appeler('lire_bon_commande', { p_jeton: jeton }); } catch { b = undefined; }
@@ -1629,8 +1658,8 @@
     $('sceau').textContent = initiale();
     $('nom').textContent = chauffeur.nom;
     // Une ligne courte (K8) : la voiture à reconnaître. La catégorie et le reste sont dans « Son parcours ».
-    // Sur deux lignes nettes (« Votre chauffeur », puis la voiture) : la coupure ne tombe plus au milieu.
-    $('vehicule').textContent = `Votre chauffeur\n${voitureEnClair()}`;
+    // Le nom, puis la voiture. « Votre chauffeur » n'est plus répété ici : le titre le dit juste en dessous.
+    $('vehicule').textContent = voitureEnClair();
     $('chauffeur').setAttribute('aria-label', `${chauffeur.nom}, votre chauffeur, ${voitureEnClair()}. Voir son profil`);
     $('chauffeur').hidden = false;
     preparerIcone();

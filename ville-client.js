@@ -35,15 +35,45 @@
   let jour = document.documentElement.classList.contains('jour');
   // Les couleurs de la ville : de nuit ou de jour, éteinte ou allumée. Mêmes rues, autres couleurs.
   const COULEURS = {
-    nuit: { rue: '#121A33', bloc: '#0B1124', parc: '#0D1A22', seine: '#101D42', place: '#1B2546', tour: '#212D57' },
-    nuitAllumee: { rue: '#2F4080', bloc: '#16204A', parc: '#17463A', seine: '#2A5BD0', place: '#FFC454', tour: '#FFC454', fenetres: 'rgba(255,196,84,.6)', pointilles: 'rgba(255,214,140,.85)' },
+    nuit: { quai: '#1A2447', rue: '#121A33', bloc: '#0B1124', parc: '#0D1A22', seine: '#101D42', place: '#1B2546', tour: '#212D57' },
+    nuitAllumee: { quai: '#4A5FA8', rue: '#2F4080', bloc: '#16204A', parc: '#17463A', seine: '#2A5BD0', place: '#FFC454', tour: '#FFC454', fenetres: 'rgba(255,196,84,.6)', lampes: 'rgba(255,214,140,.9)' },
     // De jour (retour de Sam, 26/12 : « beaucoup moins joli que la nuit ») : une ville de pierre claire sous
     // le soleil, avec ses ombres, ses arbres et ses toits ; elle a ses détails comme la nuit a ses lumières.
-    jour: { rue: '#EAD9BF', bloc: '#FFFAF0', toit: '#FBF1DE', ombre: 'rgba(120,90,40,.15)', parc: '#BFE2B0', arbre: '#4E9A5B', arbreClair: '#7CC27F', seine: '#8CC3EE', reflet: 'rgba(255,255,255,.55)', place: '#E9B24A', tour: '#7A6A52', passage: 'rgba(255,255,255,.85)' },
-    jourAllume: { rue: '#FFD88F', bloc: '#FFFDF6', toit: '#FFF1CF', ombre: 'rgba(150,96,10,.24)', parc: '#A8DE9C', arbre: '#3F9150', arbreClair: '#79CC7D', seine: '#5FA9EE', reflet: 'rgba(255,255,255,.7)', place: '#F0A020', tour: '#C97F0A', passage: 'rgba(255,255,255,.95)' },
+    jour: { quai: '#F9F4E8', rue: '#EDE4D3', bloc: '#FFFDF7', toit: '#FBF6EA', ombre: 'rgba(120,90,40,.10)', parc: '#C9E6BC', arbre: '#4E9A5B', arbreClair: '#7CC27F', seine: '#8CC3EE', reflet: 'rgba(255,255,255,.55)', place: '#FFC454', tour: '#7A6A52', passage: 'rgba(255,255,255,.9)' },
+    jourAllume: { quai: '#FBF6EA', rue: '#F1E5CB', bloc: '#FFFFFF', toit: '#FFF9EA', ombre: 'rgba(120,90,40,.14)', parc: '#B9E4AE', arbre: '#3F9150', arbreClair: '#79CC7D', seine: '#5FA9EE', reflet: 'rgba(255,255,255,.7)', place: '#FFC454', tour: '#C97F0A', passage: 'rgba(255,255,255,.95)' },
   };
   // Le jaune des ondes et de la route : plus soutenu de jour, pour rester visible sur la ville claire.
   let OR = jour ? '160,92,0' : '255,196,84';
+
+  const K = 1.6;                   // rues et pâtés de maisons agrandis : la voiture est à l'échelle de la ville
+  // Le cours de la Seine dans Paris, d'ouest en est (longitude, latitude).
+  const SEINE = [[2.255, 48.832], [2.268, 48.839], [2.277, 48.847], [2.2875, 48.8555], [2.2925, 48.8605], [2.301, 48.8637], [2.32, 48.8635], [2.333, 48.86], [2.341, 48.857], [2.35, 48.8535], [2.36, 48.85], [2.372, 48.84], [2.39, 48.826], [2.41, 48.82]];
+  // Où Paris se pose sur l'écran : `haut` est la hauteur de l'Arc de Triomphe (juste sous le titre), `km` le
+  // nombre de points d'écran par kilomètre. Calculés dans `preparer`, quand la taille de l'écran est connue,
+  // et revus dans `titre` si un titre plus long descend plus bas.
+  const ZONE = { haut: 0, km: 1 };
+  function placerParis(sansRemonter) {
+    if (!L) return false;
+    // Sous le titre : on mesure le bas du titre, on laisse la place de la phrase d'accueil (une ligne) et un peu d'air,
+    // sans jamais remonter plus haut que 41,5 % de l'écran.
+    const titre = document.getElementById('titre'), bas = titre ? titre.getBoundingClientRect().bottom : 0;
+    let haut = Math.max(H * 0.415, bas > 0 && bas < H * 0.55 ? bas + 70 : 0);
+    // Entre deux écrans, Paris peut descendre sous un titre plus long mais ne remonte jamais : un titre court
+    // de passage (« Un instant… ») ne fait pas sauter la carte.
+    if (sansRemonter && ZONE.haut) haut = Math.max(haut, ZONE.haut);
+    // 4,05 km séparent l'Arc de Triomphe de Notre-Dame : ils tiennent dans 60 % de la largeur, et Notre-Dame
+    // (2,3 km plus au sud) reste au-dessus de la feuille du bas tant que l'écran le permet (jamais sous 34 points par km).
+    const km = Math.max(34, Math.min(Math.min(L * 0.6, 520) / 4.05, (H * 0.635 - haut) / 2.3));
+    const bouge = Math.abs(haut - ZONE.haut) > 12 || Math.abs(km - ZONE.km) > 3;
+    if (bouge) { ZONE.haut = haut; ZONE.km = km; }
+    return bouge;
+  }
+  /** Pose la tour Eiffel, sur la rive gauche. Son pied est un peu sous son vrai point pour ne pas tremper dans la Seine. */
+  function poserTour() { const p = geo(2.2985, 48.8584); tour = { x: p.x, y: p.y + 38 * taille, h: 88 * taille }; }
+  /** Place un point de Paris sur l'écran, nord en haut, à la même échelle en largeur et en hauteur. */
+  function geo(lon, lat) {
+    return { x: L * 0.5 + (lon - 2.3225) * 73.2 * ZONE.km, y: ZONE.haut + (48.8738 - lat) * 111.2 * ZONE.km };
+  }
 
   const nouvelleToile = (l, h) => {
     const c = document.createElement('canvas');
@@ -71,7 +101,7 @@
     const g = c.getContext('2d');
     g.scale(ech, ech);
     const r = hasard(75);
-    const pas = 74 * taille;
+    const pas = 74 * K * taille;
     const C = COULEURS[jour ? (lumiere ? 'jourAllume' : 'jour') : (lumiere ? 'nuitAllumee' : 'nuit')];
     const rue = C.rue;
     g.fillStyle = rue;
@@ -89,8 +119,8 @@
       const q = [pts[j * nx + i], pts[j * nx + i + 1], pts[(j + 1) * nx + i + 1], pts[(j + 1) * nx + i]];
       const mx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4;
       const my = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
-      const parc = r() < 0.09;
-      const coins = q.map((p) => [mx + (p[0] - mx) * 0.86, my + (p[1] - my) * 0.86]);
+      const parc = r() < 0.09 && my > H * 0.4;   // pas de parc sous le titre : il gêne la lecture
+      const coins = q.map((p) => [mx + (p[0] - mx) * 0.87, my + (p[1] - my) * 0.87]);
       const tracer = (dx, dy, k) => {
         g.beginPath();
         coins.forEach((p, n) => {
@@ -113,7 +143,7 @@
         const x = mx + (r() - 0.5) * pas * 0.5, y = my + (r() - 0.5) * pas * 0.5;
         // De jour : des arbres dans les parcs (une ombre, le feuillage, un reflet de soleil).
         if (parc && C.arbre) {
-          const t = (5 + ((k * 7) % 3)) * taille;
+          const t = (5 + ((k * 7) % 3)) * taille * K * 0.9;
           g.fillStyle = C.ombre; g.beginPath(); g.arc(x + 2.5 * taille, y + 3 * taille, t, 0, TAU); g.fill();
           g.fillStyle = C.arbre; g.beginPath(); g.arc(x, y, t, 0, TAU); g.fill();
           g.fillStyle = C.arbreClair; g.beginPath(); g.arc(x - t * 0.28, y - t * 0.3, t * 0.5, 0, TAU); g.fill();
@@ -121,41 +151,91 @@
         }
         if (!C.fenetres || parc) continue;
         g.fillStyle = C.fenetres;
-        g.fillRect(x, y, 2.2 * taille, 2.2 * taille);
+        g.fillRect(x, y, 2.2 * taille * K * 0.8, 2.2 * taille * K * 0.8);
       }
     }
 
-    // La Seine, puis les avenues par-dessus (elles font les ponts)
-    const ySeine = (x) => H * 0.8 + Math.sin(x / L * 5.2 + 0.7) * H * 0.055;
+    // ---------- Paris, à sa vraie place ----------
+    // Retour de Sam (26/12) : « il faut une vraie cohérence par rapport à leur géographie ». La Seine, les
+    // places et les monuments sont donc posés d'après leurs vraies coordonnées (longitude, latitude), nord en haut.
+    const seinePts = SEINE.map(([lo, la]) => geo(lo, la));
+    const brut = (x) => {
+      if (x <= seinePts[0].x) return seinePts[0].y + (x - seinePts[0].x) * 0.6 * -1;
+      for (let n = 1; n < seinePts.length; n++) if (x <= seinePts[n].x) {
+        const a = seinePts[n - 1], b = seinePts[n];
+        return a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x);
+      }
+      const d = seinePts[seinePts.length - 1]; return d.y + (x - d.x) * 0.5;
+    };
+    const lisse = 30 * taille;
+    const ySeine = (x) => { let t = 0; for (let n = -4; n <= 4; n++) t += brut(x + n * lisse / 4) * (5 - Math.abs(n)); return t / 25; };
+    const largeurSeine = 21 * taille;
     g.lineCap = g.lineJoin = 'round';
-    g.beginPath();
-    for (let x = -40; x <= L + 40; x += 12) g.lineTo(x, ySeine(x));
-    g.lineWidth = 46 * taille; g.strokeStyle = rue; g.stroke();
-    g.lineWidth = 36 * taille; g.strokeStyle = C.seine; g.stroke();
-    // De jour : des reflets de soleil sur l'eau.
+    const tracerSeine = () => { g.beginPath(); for (let x = -40; x <= L + 40; x += 6) g.lineTo(x, ySeine(x)); };
+    tracerSeine();
+    g.lineWidth = largeurSeine + 7 * taille; g.strokeStyle = C.quai || rue; g.stroke();
+    g.lineWidth = largeurSeine; g.strokeStyle = C.seine; g.stroke();
+    // L'île de la Cité : la Seine s'élargit et l'entoure.
+    const cite = geo(2.3475, 48.8548);
+    cite.y = ySeine(cite.x);
+    const penteCite = Math.atan2(ySeine(cite.x + 10) - ySeine(cite.x - 10), 20);
+    g.save(); g.translate(cite.x, cite.y); g.rotate(penteCite);
+    const ile = (x, l, h) => { g.beginPath(); g.moveTo(x - l, 0); g.quadraticCurveTo(x - l * 0.2, -h * 1.5, x + l, 0); g.quadraticCurveTo(x - l * 0.2, h * 1.5, x - l, 0); g.closePath(); };
+    g.fillStyle = C.quai || rue; g.beginPath(); g.ellipse(4 * taille, 0, 52 * taille, largeurSeine * 0.95, 0, 0, TAU); g.fill();
+    g.fillStyle = C.seine; g.beginPath(); g.ellipse(4 * taille, 0, 49 * taille, largeurSeine * 0.8, 0, 0, TAU); g.fill();
+    g.fillStyle = C.bloc; ile(-6 * taille, 24 * taille, largeurSeine * 0.36); g.fill();          // île de la Cité
+    ile(34 * taille, 12 * taille, largeurSeine * 0.27); g.fill();                              // île Saint-Louis
+    g.restore();
     if (C.reflet) {
       g.strokeStyle = C.reflet; g.lineWidth = 1.6 * taille;
       for (let x = 10; x < L; x += 46 * taille) {
-        const y = ySeine(x) + (r() - 0.5) * 20 * taille, l = (8 + r() * 12) * taille;
+        const y = ySeine(x) + (r() - 0.5) * largeurSeine * 0.55, l = (8 + r() * 12) * taille;
         g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y + (ySeine(x + l) - ySeine(x))); g.stroke();
       }
     }
 
-    const etoile = { x: L * 0.3, y: H * 0.2 };
-    const avenue = (x1, y1, x2, y2) => {
+    // Les ponts : de fins traits clairs en travers du fleuve.
+    for (const lo of [2.2875, 2.2925, 2.301, 2.3105, 2.3195, 2.3275, 2.3335, 2.3415, 2.358, 2.366]) {
+      const x = geo(lo, 48.86).x, y = ySeine(x), a = Math.atan2(ySeine(x + 6) - ySeine(x - 6), 12) + Math.PI / 2;
+      g.beginPath(); g.moveTo(x - Math.cos(a) * largeurSeine * 0.62, y - Math.sin(a) * largeurSeine * 0.62); g.lineTo(x + Math.cos(a) * largeurSeine * 0.62, y + Math.sin(a) * largeurSeine * 0.62);
+      g.lineWidth = 3.4 * taille; g.strokeStyle = C.quai || rue; g.stroke();
+    }
+    const etoile = geo(2.2950, 48.8738);          // place de l'Étoile
+    const concorde = geo(2.3212, 48.8656);        // place de la Concorde
+    const louvre = geo(2.3358, 48.8610);
+    // Les jardins : les Tuileries entre la Concorde et le Louvre, le Champ-de-Mars au pied de la tour.
+    const jardin = (a, b, large) => {
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y);
+      g.lineCap = 'butt'; g.lineWidth = large + 6 * taille; g.strokeStyle = rue; g.stroke();
+      g.lineWidth = large; g.strokeStyle = C.parc; g.stroke(); g.lineCap = 'round';
+      if (!C.arbre) return;
+      const n = Math.max(3, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / (11 * taille)));
+      for (let k = 0; k <= n; k++) for (const cote of [-1, 1]) {
+        const x = a.x + (b.x - a.x) * k / n, y = a.y + (b.y - a.y) * k / n + cote * large * 0.28, t = 3.6 * taille;
+        g.fillStyle = C.arbre; g.beginPath(); g.arc(x, y, t, 0, TAU); g.fill();
+        g.fillStyle = C.arbreClair; g.beginPath(); g.arc(x - t * 0.3, y - t * 0.3, t * 0.5, 0, TAU); g.fill();
+      }
+    };
+    const avenue = (x1, y1, x2, y2, large = 10 * K) => {
       g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2);
-      g.lineWidth = 13 * taille; g.strokeStyle = rue; g.stroke();
-      if (!C.pointilles) return;
-      g.setLineDash([1, 20 * taille]);
-      g.lineWidth = 3 * taille; g.strokeStyle = C.pointilles; g.stroke();
-      g.setLineDash([]);
+      g.lineWidth = large * taille; g.strokeStyle = rue; g.stroke();
+      // Les lampadaires : sur les trottoirs, de part et d'autre, en quinconce et bien espacés (jamais au milieu de la route).
+      if (!C.lampes) return;
+      const long = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / long, uy = (y2 - y1) / long, bord = large * taille / 2 + 1.5 * taille, pasL = 58 * taille;
+      g.fillStyle = C.lampes;
+      for (let d = 34 * taille, n = 0; d < long; d += pasL, n++) {
+        const cote = n % 2 ? 1 : -1, x = x1 + ux * d - uy * bord * cote, y = y1 + uy * d + ux * bord * cote;
+        if (x < -5 || x > L + 5 || y < -5 || y > H + 5) continue;
+        g.beginPath(); g.arc(x, y, 1.5 * taille, 0, TAU); g.fill();
+      }
     };
     const loin = Math.hypot(L, H);
-    for (let k = 0; k < 7; k++) {
-      const a = 0.32 + k * TAU / 7;
-      avenue(etoile.x, etoile.y, etoile.x + Math.cos(a) * loin, etoile.y + Math.sin(a) * loin);
+    // Huit avenues partent de l'Étoile ; la première est les Champs-Élysées, qui descendent vers la Concorde.
+    const champs = Math.atan2(concorde.y - etoile.y, concorde.x - etoile.x);
+    for (let k = 0; k < 8; k++) {
+      const a = champs + k * TAU / 8;
+      if (k) avenue(etoile.x, etoile.y, etoile.x + Math.cos(a) * loin, etoile.y + Math.sin(a) * loin);
       plan.avenues.push(a);
-      // De jour : un passage piéton au pied de chaque avenue, près de la place.
       if (C.passage) {
         g.save(); g.translate(etoile.x + Math.cos(a) * 40 * taille, etoile.y + Math.sin(a) * 40 * taille); g.rotate(a);
         g.fillStyle = C.passage;
@@ -163,18 +243,30 @@
         g.restore();
       }
     }
-    avenue(L * 0.86, -20, L * 0.7, H + 20);
-    g.beginPath(); g.arc(etoile.x, etoile.y, 24 * taille, 0, TAU); g.fillStyle = rue; g.fill();
-    g.beginPath(); g.arc(etoile.x, etoile.y, 11 * taille, 0, TAU);
-    g.fillStyle = C.place; g.fill();
+    avenue(etoile.x, etoile.y, concorde.x, concorde.y, 14 * K);           // les Champs-Élysées, plus larges
+    avenue(concorde.x, concorde.y, concorde.x + Math.cos(champs) * loin, concorde.y + Math.sin(champs) * loin, 8 * K); // rue de Rivoli
+    const nordSud = geo(2.3485, 48.86).x;                                  // l'axe nord-sud qui traverse l'île
+    avenue(nordSud, -20, nordSud, H + 20);
+    // Le Champ-de-Mars part du pied de la tour, dans son axe, vers l'École militaire (au sud-est).
+    { const km = ZONE.km, d = Math.hypot(0.67, 0.63); jardin({ x: tour.x, y: tour.y + 2 * taille }, { x: tour.x + 0.67 / d * 0.78 * km, y: tour.y + 2 * taille + 0.63 / d * 0.78 * km }, 12 * taille); }
+    { const a = geo(2.3245, 48.8648), b = geo(2.3318, 48.8627); jardin(a, b, 9 * taille); }
+    g.beginPath(); g.arc(etoile.x, etoile.y, 17 * K * taille, 0, TAU); g.fillStyle = rue; g.fill();
+    g.beginPath(); g.arc(etoile.x, etoile.y, 12 * K * taille, 0, TAU); g.fillStyle = C.place; g.fill();
+    g.beginPath(); g.arc(concorde.x, concorde.y, 9 * K * taille, 0, TAU); g.fillStyle = rue; g.fill();
 
-    dessinerTour(g, lumiere);
+    lieux = {
+      arc: { x: etoile.x, y: etoile.y + 15 * taille },
+      louvre: { x: louvre.x, y: ySeine(louvre.x) - largeurSeine / 2 - 5 * taille },
+      dame: { x: cite.x, y: cite.y + 2 * taille },
+      concorde, ySeine,
+    };
+    dessinerMonuments(g, lumiere);
     if (!lumiere) preparerVie(plan, ySeine, etoile);
     return c;
   }
 
   // ---------- La vie du jour : passants, vélos, bateaux, ombres de nuages ----------
-  // Rien de tout cela ne se voit la nuit, où ce sont les lumières qui font vivre la ville.
+  // La nuit, seules les petites voitures (phares allumés) se voient : ce sont les lumières qui font vivre la ville.
   let vie = null;
   function preparerVie(plan, ySeine, etoile) {
     const r = hasard(311);
@@ -188,71 +280,205 @@
     }
     vie = {
       passants,
+      autos: [1, 2, 4, 6, 7, 3, 0, 5, 1, 7, 0, 4].map((k, n) => ({ a: plan.avenues[k], p: 0.12 + r() * 0.9, v: (0.05 + r() * 0.04) * (n % 2 ? -1 : 1), c: ['#C0392B', '#FFFFFF', '#2557D6', '#3A3F52', '#E0A030', '#FFFFFF'][n % 6] })),
       velos: [0, 3, 5].map((k) => ({ a: plan.avenues[k], p: 0.15 + r() * 0.5, v: 0.04 + r() * 0.03 })),
-      bateaux: [{ x: L * 0.2, v: 14 }, { x: L * 0.75, v: -10 }],
+      bateaux: [{ x: L * 0.55, v: 12 }],
       nuages: [{ x: L * 0.1, y: H * 0.3, l: 150, v: 9 }, { x: L * 0.7, y: H * 0.62, l: 190, v: 6 }],
       ySeine, etoile,
     };
   }
+  /** Quelques petites voitures circulent sur les avenues, à droite de la chaussée, vues du dessus. La nuit, phares allumés. */
+  function rond(x, y, l, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, l, h, r); else ctx.rect(x, y, l, h); }
+  /** 1 loin des monuments et du titre, 0 dessus : les voitures s'effacent en douceur au lieu de rouler sur un monument. */
+  function ecart(x, y) {
+    let a = Math.min(1, (y - (ZONE.haut - 62 * taille)) / (16 * taille));
+    for (const m of [lieux.arc, lieux.louvre, lieux.dame, { x: tour.x, y: tour.y - tour.h * 0.45 }]) a = Math.min(a, (Math.hypot(x - m.x, (y - m.y) * 0.75) - 26 * taille) / (12 * taille));
+    return Math.max(0, a);
+  }
+  function dessinerAutos(bouge) {
+    if (!lieux) return;
+    for (const v of vie.autos) {
+      v.p += v.v * bouge; if (v.p > 1.25) v.p = 0.1; if (v.p < 0.1) v.p = 1.25;
+      const d = v.p * Math.min(L, H), sens = v.v < 0 ? -1 : 1, e = 3.2 * taille * sens;
+      const x = vie.etoile.x + Math.cos(v.a) * d - Math.sin(v.a) * e, y = vie.etoile.y + Math.sin(v.a) * d + Math.cos(v.a) * e;
+      if (x < -20 || x > L + 20 || y < -20 || y > H + 20) continue;
+      const visible = ecart(x, y); if (visible <= 0) continue;
+      ctx.save(); ctx.globalAlpha = visible; ctx.translate(x, y); ctx.rotate(v.a + (sens < 0 ? Math.PI : 0)); ctx.scale(taille, taille);
+      if (jour) { ctx.fillStyle = 'rgba(70,54,24,.25)'; rond(-6.5, -2.4, 15, 7.4, 2.4); ctx.fill(); }
+      else {
+        // Les phares : deux petits faisceaux jaunes devant, deux feux rouges derrière.
+        const f = ctx.createLinearGradient(7, 0, 30, 0); f.addColorStop(0, 'rgba(255,214,140,.55)'); f.addColorStop(1, 'rgba(255,214,140,0)');
+        ctx.fillStyle = f; ctx.beginPath(); ctx.moveTo(7, -2.6); ctx.lineTo(30, -8); ctx.lineTo(30, 8); ctx.lineTo(7, 2.6); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = jour ? v.c : '#2A3566'; ctx.strokeStyle = jour ? '#3A3F52' : '#5567A8'; ctx.lineWidth = 0.7; rond(-7.5, -3.6, 15, 7.2, 2.6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = jour ? '#26304F' : '#0E1530'; rond(-3.6, -2.6, 6.6, 5.2, 1.4); ctx.fill();
+      if (!jour) { ctx.fillStyle = '#FFE3A8'; ctx.fillRect(6.2, -3, 1.6, 1.8); ctx.fillRect(6.2, 1.2, 1.6, 1.8); ctx.fillStyle = '#FF5A4D'; ctx.fillRect(-7.8, -3, 1.2, 1.6); ctx.fillRect(-7.8, 1.4, 1.2, 1.6); }
+      ctx.restore();
+    }
+  }
   function dessinerVie(dt) {
-    if (!vie || !jour) return;
+    if (!vie) return;
     const bouge = calme.matches ? 0 : dt;
+    if (!jour) { dessinerAutos(bouge); dessinerNoms(); return; }
     // Les ombres des nuages glissent lentement sur la ville.
     for (const n of vie.nuages) {
       n.x += n.v * bouge; if (n.x - n.l * taille > L) n.x = -n.l * taille;
       ctx.fillStyle = 'rgba(70,54,24,.07)';
       ctx.beginPath(); ctx.ellipse(n.x, n.y, n.l * taille, n.l * 0.38 * taille, -0.2, 0, TAU); ctx.fill();
     }
-    // Les bateaux sur la Seine, avec leur sillage.
+    // Les bateaux-mouches sur la Seine, avec leur sillage. Assez gros pour être reconnus (Sam, 26/12 :
+    // « c'est vraiment petit, on sait même pas c'est quoi ») : coque blanche, pont vitré, toit rouge.
     for (const b of vie.bateaux) {
-      b.x += b.v * bouge; if (b.x > L + 40) b.x = -40; if (b.x < -40) b.x = L + 40;
+      // Le bateau ne traverse pas l'île de la Cité : il s'efface juste avant et repart de l'ouest.
+      const quai = lieux ? lieux.dame.x - 62 * taille : L + 70;
+      b.x += b.v * bouge; if (b.x > quai) b.x = -70; if (b.x < -70) b.x = quai;
       const y = vie.ySeine(b.x), pente = Math.atan2(vie.ySeine(b.x + 6) - y, 6) + (b.v < 0 ? Math.PI : 0);
-      ctx.save(); ctx.translate(b.x, y); ctx.rotate(pente); ctx.scale(taille, taille);
-      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-15, -4); ctx.lineTo(-34, -9); ctx.moveTo(-15, 4); ctx.lineTo(-34, 9); ctx.stroke();
-      ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#3F4A75'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(-15, -5); ctx.lineTo(9, -5); ctx.lineTo(17, 0); ctx.lineTo(9, 5); ctx.lineTo(-15, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#C0392B'; ctx.fillRect(-9, -3, 12, 6);
+      ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, (quai - b.x) / (24 * taille))); ctx.translate(b.x, y); ctx.rotate(pente); ctx.scale(taille * 1.05, taille * 1.05);
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-15, -4); ctx.lineTo(-34, -8); ctx.moveTo(-15, 4); ctx.lineTo(-34, 8); ctx.stroke();
+      ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#3F4A75'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-15, -5.5); ctx.lineTo(9, -5.5); ctx.lineTo(18, 0); ctx.lineTo(9, 5.5); ctx.lineTo(-15, 5.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#C0392B'; ctx.fillRect(-11, -3.4, 17, 6.8);
+      ctx.fillStyle = '#BFE3FA'; for (let n = 0; n < 4; n++) ctx.fillRect(-9.5 + n * 4, -2.2, 2.6, 4.4);
       ctx.restore();
     }
-    // Les vélos vont et viennent sur trois avenues.
-    for (const v of vie.velos) {
+    // Deux cyclistes vont et viennent sur les avenues, vus du dessus : deux roues, un cadre, un buste, une tête.
+    vie.velos.forEach((v, i) => {
+      if (i > 1) return;
       v.p += v.v * bouge; if (v.p > 0.95 || v.p < 0.1) v.v = -v.v;
-      const d = v.p * Math.min(L, H), x = vie.etoile.x + Math.cos(v.a) * d + Math.sin(v.a) * 4 * taille, y = vie.etoile.y + Math.sin(v.a) * d - Math.cos(v.a) * 4 * taille;
-      if (x < -10 || x > L + 10 || y < -10 || y > H + 10) continue;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(v.a + (v.v < 0 ? Math.PI : 0)); ctx.scale(taille, taille);
-      ctx.strokeStyle = '#141C38'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(-4, 0, 2.4, 0, TAU); ctx.moveTo(6.4, 0); ctx.arc(4, 0, 2.4, 0, TAU); ctx.moveTo(-4, 0); ctx.lineTo(4, 0); ctx.stroke();
-      ctx.fillStyle = '#C0392B'; ctx.beginPath(); ctx.arc(0, 0, 2, 0, TAU); ctx.fill();
+      const d = v.p * Math.min(L, H), x = vie.etoile.x + Math.cos(v.a) * d + Math.sin(v.a) * 6 * taille, y = vie.etoile.y + Math.sin(v.a) * d - Math.cos(v.a) * 6 * taille;
+      if (x < -20 || x > L + 20 || y < -20 || y > H + 20) return;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(v.a + (v.v < 0 ? Math.PI : 0)); ctx.scale(taille * 0.7, taille * 0.7);
+      ctx.fillStyle = 'rgba(70,54,24,.22)'; ctx.beginPath(); ctx.ellipse(1.5, 2.5, 11, 4.5, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#141C38'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-11, 0); ctx.lineTo(-6, 0); ctx.moveTo(6, 0); ctx.lineTo(11, 0); ctx.stroke();   // les roues, vues de dessus
+      ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.moveTo(5, -4); ctx.lineTo(5, 4); ctx.stroke();   // cadre et guidon
+      ctx.fillStyle = i ? '#2557D6' : '#C0392B'; ctx.beginPath(); ctx.ellipse(-1, 0, 3.4, 4.6, 0, 0, TAU); ctx.fill();   // le buste
+      ctx.fillStyle = '#F2C9A0'; ctx.beginPath(); ctx.arc(1.2, 0, 2.5, 0, TAU); ctx.fill();   // la tête
       ctx.restore();
-    }
-    // Les passants marchent le long des immeubles ; ils sursautent quand la voiture les frôle.
-    for (const p of vie.passants) {
+    });
+    dessinerAutos(bouge);
+    // Les passants marchent le long des immeubles, vus du dessus : épaules, tête, et deux pieds qui alternent.
+    // Un sur deux seulement : moins de monde, mais on les reconnaît. Ils sursautent quand la voiture les frôle.
+    vie.passants.forEach((p, i) => {
+      if (i % 2) return;
       p.p += p.v * bouge; if (p.p > 1 || p.p < 0) { p.v = -p.v; p.p = borne(p.p, 0, 1); }
       const x = p.a[0] + (p.b[0] - p.a[0]) * p.p, y = p.a[1] + (p.b[1] - p.a[1]) * p.p;
-      if (!calme.matches && p.saut <= 0 && auto.v > 60 && Math.hypot(x - auto.x, y - auto.y) < 34 * taille) p.saut = 0.4;
+      if (!calme.matches && p.saut <= 0 && auto.v > 60 && Math.hypot(x - auto.x, y - auto.y) < 44 * taille) p.saut = 0.4;
       p.saut = Math.max(0, p.saut - dt);
       const haut = Math.sin((p.saut / 0.4) * Math.PI) * 6 * taille;
-      ctx.fillStyle = 'rgba(70,54,24,.3)'; ctx.beginPath(); ctx.arc(x + 1.5 * taille, y + 2 * taille, 2.4 * taille, 0, TAU); ctx.fill();
-      ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(x, y - haut, 2.6 * taille, 0, TAU); ctx.fill();
-    }
+      const sens = Math.atan2(p.b[1] - p.a[1], p.b[0] - p.a[0]) + (p.v < 0 ? Math.PI : 0);
+      const pas = calme.matches ? 0 : Math.sin(temps * 9 + i) * 2.6;
+      ctx.fillStyle = 'rgba(70,54,24,.28)'; ctx.beginPath(); ctx.ellipse(x + 1 * taille, y + 1.6 * taille, 3 * taille, 2.3 * taille, 0, 0, TAU); ctx.fill();
+      ctx.save(); ctx.translate(x, y - haut); ctx.rotate(sens); ctx.scale(taille * 0.5, taille * 0.5);
+      ctx.fillStyle = '#141C38';
+      ctx.beginPath(); ctx.ellipse(pas, -2.6, 2.6, 1.5, 0, 0, TAU); ctx.ellipse(-pas, 2.6, 2.6, 1.5, 0, 0, TAU); ctx.fill();   // les pieds
+      ctx.fillStyle = p.c; ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 6.6, 0, 0, TAU); ctx.fill();                              // les épaules
+      ctx.fillStyle = '#F2C9A0'; ctx.beginPath(); ctx.arc(0.6, 0, 3.1, 0, TAU); ctx.fill();                                   // la tête
+      ctx.restore();
+    });
+    dessinerNoms();
   }
 
-  /** La tour Eiffel, dessinée comme sur un plan touristique. */
+  // ---------- Les monuments ----------
+  // Dessinés de face, comme sur un plan touristique, assez grands et détaillés pour être reconnus
+  // (Sam, 26/12 : « on les reconnaît même pas »). Chacun est posé à sa vraie place (voir `geo`).
+  let lieux = null;
+  function teintes(lumiere) {
+    if (jour) return { trait: '#4A3B22', pierre: '#F4E4C3', blanc: '#FFFFFF', verre: '#BFE3FA', fer: lumiere ? '#A8660A' : '#7A5C3A', creux: '#5A4526', toit: '#8FA0B5', ombre: 'rgba(90,66,24,.22)', nom: '#3A2F1C', halo: '#FFFDF6' };
+    if (lumiere) return { trait: '#7A4E00', pierre: '#FFD27A', blanc: '#FFEBC0', verre: '#FFF5D6', fer: '#FFC454', creux: '#7A4E00', toit: '#E0A030', ombre: 'rgba(0,0,0,0)', nom: '#FFE3A8', halo: '#0A0F1E' };
+    return { trait: '#A98A4C', pierre: '#4B4258', blanc: '#5A5370', verre: '#3D4C80', fer: '#8A6E3C', creux: '#141B3A', toit: '#39406A', ombre: 'rgba(0,0,0,0)', nom: '#B9C3EA', halo: '#0A0F1E' };
+  }
+  function dessinerMonuments(g, lumiere) {
+    if (!lieux) return;
+    const T = teintes(lumiere), u = taille * 1.05;
+    const pose = (p, f) => {
+      g.save(); g.translate(p.x, p.y); g.scale(u, u);
+      g.lineJoin = g.lineCap = 'round'; g.lineWidth = 0.9; g.strokeStyle = T.trait;
+      g.fillStyle = T.ombre; g.beginPath(); g.ellipse(3, 1, 22, 4.5, 0, 0, TAU); g.fill();
+      f(); g.restore();
+    };
+    const bloc = (c, x, y, l, h) => { g.fillStyle = c; g.beginPath(); g.rect(x, y, l, h); g.fill(); g.stroke(); };
+
+    // L'Arc de Triomphe : un bloc presque carré, sa grande arche, sa corniche et son attique.
+    pose(lieux.arc, () => {
+      bloc(T.pierre, -17, -3, 34, 3);
+      bloc(T.pierre, -15, -26, 30, 23);
+      g.fillStyle = T.creux; g.beginPath(); g.moveTo(-6.5, -3); g.lineTo(-6.5, -14); g.arc(0, -14, 6.5, Math.PI, 0); g.lineTo(6.5, -3); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.rect(-12.5, -13, 3.5, 7); g.rect(9, -13, 3.5, 7); g.stroke();
+      bloc(T.pierre, -17, -29, 34, 3);
+      bloc(T.pierre, -15, -36, 30, 7);
+      g.fillStyle = T.creux; for (let n = -2; n <= 2; n++) { g.beginPath(); g.arc(n * 5.5, -32.5, 1, 0, TAU); g.fill(); }
+      bloc(T.pierre, -16, -38, 32, 2);
+    });
+
+    // Le Louvre : le palais et ses pavillons, la pyramide de verre devant.
+    pose(lieux.louvre, () => {
+      const toit = (x, l, bas, h) => { g.fillStyle = T.toit; g.beginPath(); g.moveTo(x - l, bas); g.quadraticCurveTo(x - l * 0.8, bas - h, x, bas - h); g.quadraticCurveTo(x + l * 0.8, bas - h, x + l, bas); g.closePath(); g.fill(); g.stroke(); };
+      bloc(T.pierre, -25, -15, 50, 11);
+      toit(-21.5, 4.5, -18, 5); bloc(T.pierre, -26, -18, 9, 14);
+      toit(21.5, 4.5, -18, 5); bloc(T.pierre, 17, -18, 9, 14);
+      toit(0, 6.5, -21, 8); bloc(T.pierre, -6.5, -21, 13, 17);
+      g.fillStyle = T.creux; for (let x = -15; x <= 15; x += 3.4) if (Math.abs(x) > 7.5) g.fillRect(x - 0.7, -12, 1.4, 4.5);
+      g.fillStyle = T.verre; g.beginPath(); g.moveTo(-12, 0); g.lineTo(0, -15); g.lineTo(12, 0); g.closePath(); g.fill(); g.stroke();
+      g.lineWidth = 0.7; g.beginPath(); g.moveTo(0, -15); g.lineTo(-4, 0); g.moveTo(0, -15); g.lineTo(4, 0); g.moveTo(-4, -5); g.lineTo(4, -5); g.moveTo(-8, 0); g.lineTo(-4, -5); g.moveTo(8, 0); g.lineTo(4, -5); g.moveTo(-2, -10); g.lineTo(2, -10); g.stroke();
+    });
+
+    // Notre-Dame : deux tours carrées, la rosace, trois portails et la flèche derrière.
+    pose(lieux.dame, () => {
+      g.fillStyle = T.toit; g.beginPath(); g.moveTo(-2.2, -24); g.lineTo(0, -47); g.lineTo(2.2, -24); g.closePath(); g.fill(); g.stroke();
+      bloc(T.pierre, -13, -36, 9.5, 16); bloc(T.pierre, 3.5, -36, 9.5, 16);
+      g.fillStyle = T.creux; for (const x of [-10.6, -7.4, 5.9, 9.1]) g.fillRect(x - 0.8, -33.5, 1.6, 9);
+      bloc(T.pierre, -13, -20, 26, 20);
+      g.beginPath(); g.moveTo(-13, -16.5); g.lineTo(13, -16.5); g.stroke();
+      g.fillStyle = T.verre; g.beginPath(); g.arc(0, -11.5, 3.8, 0, TAU); g.fill(); g.stroke();
+      g.lineWidth = 0.6; g.beginPath(); g.moveTo(-3.8, -11.5); g.lineTo(3.8, -11.5); g.moveTo(0, -15.3); g.lineTo(0, -7.7); g.stroke();
+      g.fillStyle = T.creux; for (const x of [-8.3, 0, 8.3]) { g.beginPath(); g.moveTo(x - 2.5, 0); g.lineTo(x - 2.5, -3.5); g.quadraticCurveTo(x, -8.5, x + 2.5, -3.5); g.lineTo(x + 2.5, 0); g.closePath(); g.fill(); }
+    });
+
+    dessinerTour(g, lumiere);
+    // Le nom de la Seine, couché dans le sens du fleuve.
+    const xs = geo(2.3105, 48.86).x, a = Math.atan2(lieux.ySeine(xs + 8) - lieux.ySeine(xs - 8), 16);
+    g.save(); g.translate(xs, lieux.ySeine(xs)); g.rotate(a);
+    g.font = 'italic 600 ' + Math.round(10.5 * taille) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = jour ? '#2E6FA8' : (lumiere ? '#CFE0FF' : '#3A4F92'); g.fillText('La Seine', 0, 0);
+    g.restore();
+  }
+
+  /** Les noms des monuments, écrits à chaque image par-dessus les voitures et les bateaux, pour rester lisibles. */
+  function dessinerNoms() {
+    if (!lieux) return;
+    const T = teintes(false), u = taille * 1.05;
+    ctx.font = '600 ' + Math.round(11 * taille) + 'px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 3;
+    const nom = (t, x, y, cote) => { ctx.textAlign = cote; ctx.strokeStyle = T.halo; ctx.strokeText(t, x, y); ctx.fillStyle = T.nom; ctx.fillText(t, x, y); };
+    nom('Arc de Triomphe', lieux.arc.x + 22 * u, lieux.arc.y - 30 * u, 'left');
+    nom('Louvre', lieux.louvre.x, lieux.louvre.y - 33 * u, 'center');
+    nom('Notre-Dame', lieux.dame.x - 17 * u, lieux.dame.y - 14 * u, 'right');
+    nom('Tour Eiffel', tour.x + 0.2 * tour.h, tour.y - 0.3 * tour.h, 'left');
+    ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+  }
+
+  /** La tour Eiffel : une silhouette pleine, ses quatre pieds, son arche, ses deux étages et son sommet. */
   function dessinerTour(g, lumiere) {
-    const { x, y, h } = tour;
+    const { x, y, h } = tour, T = teintes(lumiere);
     g.save();
     g.translate(x, y); g.scale(h, h);
-    g.strokeStyle = g.fillStyle = COULEURS[jour ? (lumiere ? 'jourAllume' : 'jour') : (lumiere ? 'nuitAllumee' : 'nuit')].tour;
     g.lineCap = g.lineJoin = 'round';
-    g.lineWidth = 0.045;
+    g.fillStyle = T.ombre; g.beginPath(); g.ellipse(0.04, 0.012, 0.36, 0.06, 0, 0, TAU); g.fill();
+    g.fillStyle = T.fer; g.strokeStyle = T.trait; g.lineWidth = 0.011;
     g.beginPath();
-    g.moveTo(-0.27, 0); g.quadraticCurveTo(-0.07, -0.34, -0.015, -0.94);
-    g.moveTo(0.27, 0); g.quadraticCurveTo(0.07, -0.34, 0.015, -0.94);
-    g.moveTo(0, -0.92); g.lineTo(0, -1.05);
-    g.moveTo(-0.22, -0.2); g.lineTo(0.22, -0.2);
-    g.moveTo(-0.12, -0.44); g.lineTo(0.12, -0.44);
-    g.moveTo(-0.14, 0); g.quadraticCurveTo(0, -0.24, 0.14, 0);
+    g.moveTo(-0.25, 0); g.quadraticCurveTo(-0.075, -0.36, -0.018, -0.93); g.lineTo(0.018, -0.93);
+    g.quadraticCurveTo(0.075, -0.36, 0.25, 0); g.lineTo(0.15, 0); g.quadraticCurveTo(0, -0.3, -0.15, 0); g.closePath();
+    g.fill(); g.stroke();
+    g.beginPath(); g.rect(-0.175, -0.245, 0.35, 0.032); g.rect(-0.095, -0.49, 0.19, 0.028); g.rect(-0.032, -0.955, 0.064, 0.034); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(0, -0.955); g.lineTo(0, -1.07); g.lineWidth = 0.022; g.stroke();
+    // Le treillis : quelques croisillons, pour qu'on lise du fer et pas un triangle plein.
+    g.strokeStyle = jour ? 'rgba(255,247,230,.75)' : (lumiere ? 'rgba(122,78,0,.7)' : 'rgba(10,15,30,.8)'); g.lineWidth = 0.014;
+    g.beginPath();
+    for (const s of [-1, 1]) {
+      g.moveTo(s * 0.12, -0.27); g.lineTo(s * -0.05, -0.47); g.moveTo(s * 0.055, -0.53); g.lineTo(s * -0.025, -0.72);
+      g.moveTo(s * 0.03, -0.74); g.lineTo(s * -0.015, -0.9); g.moveTo(s * 0.225, -0.03); g.lineTo(s * 0.15, -0.2); g.moveTo(s * 0.165, -0.03); g.lineTo(s * 0.175, -0.2);
+    }
     g.stroke();
     g.restore();
   }
@@ -446,6 +672,12 @@
       }
       lettres.forEach((o) => { o.el.style.transform = ''; });
       lettres = versLettres(); mesurerLettres();
+      // Le titre a changé de hauteur (prénom long, petit écran) : Paris se replace juste dessous, jamais sous les lettres.
+      if (placerParis(true)) {
+        poserTour();
+        for (const t of [sombre, allumee]) if (t) t.width = t.height = 0;
+        sombre = dessinerVille(false); allumee = dessinerVille(true);
+      }
     },
   };
 
@@ -467,6 +699,9 @@
     // Le cadeau à gagner occupe la droite de cette bande : la voiture se range alors à gauche.
     but.x = L * (cadeau && !cadeau.hidden ? 0.24 : 0.5);
     but.y = borne(bas - haut > 70 ? (haut + bas) / 2 : haut + 34, 20, H - 20);
+    // Elle se range place de la Concorde quand on la voit : un endroit libre, loin des monuments et de leurs noms.
+    const place = lieux && lieux.concorde;
+    if (place && place.y > haut + 24 && place.y < bas - 40) { but.x = place.x; but.y = place.y; }
   }
 
   function conduire(dt) {
@@ -726,22 +961,24 @@
         ctx.lineJoin = 'round';
         ctx.setLineDash([0.1, 8 * taille]);
         ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); for (let n = 1; n < c.length; n++) ctx.lineTo(c[n].x, c[n].y);
-        ctx.strokeStyle = `rgba(${OR},.55)`; ctx.lineWidth = 2.5 * taille; ctx.stroke();
+        // De jour, le trajet est bleu (celui de la bande de la voiture) : l'orange se confondait avec les
+        // grandes routes couleur sable (retour de Sam, 26/12). De nuit, il reste jaune.
+        ctx.strokeStyle = jour ? 'rgba(37,87,214,.85)' : `rgba(${OR},.55)`; ctx.lineWidth = (jour ? 3 : 2.5) * taille; ctx.stroke();
         ctx.setLineDash([]);
         const fait = () => { ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); for (let n = 1; n <= ici.k; n++) ctx.lineTo(c[n].x, c[n].y); ctx.lineTo(ici.x, ici.y); };
         // Un liseré sombre (clair de jour) sous le trait, pour qu'il se détache des rues.
-        fait(); ctx.strokeStyle = jour ? 'rgba(255,250,240,.9)' : 'rgba(10,15,30,.75)'; ctx.lineWidth = 8 * taille; ctx.stroke();
-        fait(); ctx.strokeStyle = jour ? '#C97A00' : '#FFC454'; ctx.lineWidth = 4.2 * taille; ctx.stroke();
+        fait(); ctx.strokeStyle = jour ? 'rgba(255,250,240,.9)' : 'rgba(10,15,30,.75)'; ctx.lineWidth = (jour ? 9.5 : 8) * taille; ctx.stroke();
+        fait(); ctx.strokeStyle = jour ? '#2557D6' : '#FFC454'; ctx.lineWidth = (jour ? 5.2 : 4.2) * taille; ctx.stroke();
       } else {
         ctx.setLineDash([0.1, 9 * taille]);
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(bout.x, bout.y);
-        ctx.strokeStyle = `rgb(${OR})`; ctx.lineWidth = 3.5 * taille; ctx.stroke();
+        ctx.strokeStyle = jour ? '#2557D6' : `rgb(${OR})`; ctx.lineWidth = 3.5 * taille; ctx.stroke();
         ctx.setLineDash([]);
       }
       for (const [q, plein] of [[a, true], [b, part >= 1]]) {
         ctx.beginPath(); ctx.arc(q.x, q.y, 7 * taille, 0, TAU);
         ctx.fillStyle = plein ? '#FFC454' : jour ? '#FBF5E9' : '#0A0F1E'; ctx.fill();
-        ctx.lineWidth = 2.5 * taille; ctx.strokeStyle = plein ? '#0A0F1E' : `rgb(${OR})`; ctx.stroke();
+        ctx.lineWidth = 2.5 * taille; ctx.strokeStyle = plein ? '#0A0F1E' : jour ? '#2557D6' : `rgb(${OR})`; ctx.stroke();
       }
     }
 
@@ -788,8 +1025,8 @@
     ech = Math.min(devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(3.2e6 / (L * H))));
     taille = borne(Math.min(L, H) / 520, 0.85, 1.35);
     toile.width = Math.round(L * ech); toile.height = Math.round(H * ech);
-    // Sur téléphone, la tour va en bas à droite pour ne pas passer sous les boutons
-    tour = L < 760 ? { x: L * 0.8, y: H * 0.965, h: 110 * taille } : { x: L * 0.12, y: H * 0.77, h: 125 * taille };
+    // Paris se place sous le titre, la tour Eiffel à sa vraie place sur la rive gauche.
+    ZONE.haut = 0; placerParis(); poserTour();
     // Safari iPhone limite la mémoire des toiles : vider les anciennes avant d'en créer
     for (const t of [sombre, allumee, masque, calque]) if (t) t.width = t.height = 0;
     libererVraie();   // la vraie carte était placée pour l'ancienne taille d'écran : elle part, l'illustration reste

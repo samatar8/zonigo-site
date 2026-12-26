@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://fmbbmvmkrtfrdrekoggk.supabase.co; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="/media/logo.png">
-<link rel="stylesheet" href="/client.css?v=20261226-24">
+<link rel="stylesheet" href="/client.css?v=20261226-28">
 <!-- Page du client d'un chauffeur (décision K1 du 25/12/2026) : zonigo.fr/c?k=<code>, ouverte par le QR code
      du chauffeur. Le CHAUFFEUR est en avant (son nom, son véhicule) ; ZoniGo ne signe qu'en bas.
      Le client peut réserver un trajet et voit son prix tout de suite (K4 : tout sur une feuille, la ville s'anime toute seule pendant qu'il écrit),
@@ -49,13 +49,13 @@
 <!-- Les deux bouts du trajet, nommés dans la ville pendant que le prix arrive (K8). -->
 <span class="repere" id="repereA" aria-hidden="true"></span><span class="repere" id="repereB" aria-hidden="true"></span>
 <!-- Le cadeau de bienvenue à gagner, posé dans la ville à l'accueil. -->
-<div class="pose" id="poseAppat"><button id="appat" type="button" hidden><span class="cadeau" aria-hidden="true"><i></i><b></b></span><span id="appatMot"></span></button></div>
+<div class="pose" id="poseAppat"><button id="appat" type="button" hidden><span class="cadeau" aria-hidden="true"><i></i><b></b></span><span class="mots"><span id="appatMot"></span><span id="appatSous"></span></span></button></div>
 <div class="pose" id="poseEtiquette"><button id="etiquette" type="button">Par ici</button></div>
 <div id="fiche" role="dialog" aria-live="polite"></div>
 <div id="pied"><img src="/media/logo.png" alt="">Propulsé par ZoniGo · <a href="/confidentialite#clients">Confidentialité</a></div>
-<script src="/client.js?v=20261226-24"></script>
-<script src="/ville-client.js?v=20261226-24"></script>
-<script src="/carte-client.js?v=20261226-24"></script>
-<script src="/jeux-client.js?v=20261226-24" defer></script>
+<script src="/client.js?v=20261226-28"></script>
+<script src="/ville-client.js?v=20261226-28"></script>
+<script src="/carte-client.js?v=20261226-28"></script>
+<script src="/jeux-client.js?v=20261226-28" defer></script>
 </body>
 </html>

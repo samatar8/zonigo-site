@@ -19,7 +19,8 @@ main { position:fixed; inset:0 0 auto 0; padding:max(1.1rem, env(safe-area-inset
 .sceau.photo { overflow:hidden; background:#1B2550; }
 .marque .sceau.photo { width:3.2rem; height:3.2rem; }
 .sceau.photo img { display:block; width:100%; height:100%; object-fit:cover; }
-.marque .plus { flex:none; margin-left:.3rem; font-size:.9rem; color:#0A0F1E; background:#FFC454; border-radius:99px; padding:.4rem .8rem; white-space:nowrap; }
+/* « Son profil » est un contour, pas un bouton plein : le seul jaune plein de l'accueil reste « Réserver un trajet ». */
+.marque .plus { flex:none; margin-left:.3rem; font-size:.9rem; color:#FFC454; background:rgba(10,15,30,.6); box-shadow:inset 0 0 0 2px #FFC454; border-radius:99px; padding:.4rem .8rem; white-space:nowrap; }
 /* Le chauffeur à gauche, le bouton jour ou nuit à droite. */
 .haut { display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; }
 button.mode { pointer-events:auto; flex:none; margin-left:auto; width:44px; min-height:44px; padding:0; border-radius:50%; border:1.5px solid #6474AD; background:rgba(10,15,30,.7); display:grid; place-items:center; }
@@ -49,8 +50,14 @@ html.jour button.mode .lune { display:block; }
 
 h1 { margin:0; font-size:clamp(2rem, 9.6vw, 3.1rem); line-height:1.04; letter-spacing:-.02em; overflow-wrap:anywhere; }
 h1 .jaune { color:#FFC454; display:block; }
-/* Le titre reste lisible sur la ville allumée grâce à une ombre fine autour des lettres : plus de voile
-   derrière lui, on voit la carte partout (retour de Sam, 26/12). */
+/* Le titre garde une ombre fine autour des lettres, et, de nuit seulement, un voile très léger derrière lui
+   (Sam, 26/12 : « je t'ai pas dit d'enlever ces filtres, je t'ai dit de le réduire au maximum »). Le voile se
+   renforce un peu quand la ville est tout allumée ; la carte reste visible dessous. De jour : pas de voile. */
+main::before { content:''; position:absolute; inset:0 0 -2.5rem 0; z-index:-1; opacity:.6; transition:opacity .6s;
+  background:linear-gradient(rgba(10,15,30,.5), rgba(10,15,30,.38) 70%, rgba(10,15,30,0)); }
+body.allumee main::before { opacity:1; }
+html.jour main::before { display:none; }
+@media (prefers-reduced-motion: reduce) { main::before { transition:none; } }
 h1, #guide, .nom { text-shadow:0 0 3px #0A0F1E, 0 0 12px rgba(10,15,30,.95), 0 2px 0 rgba(10,15,30,.85); }
 #guide { margin:.7rem 0 0; font-size:1rem; line-height:1.35; color:#B9C3EA; max-width:19rem; }
 .objet { display:inline-block; will-change:transform; }
@@ -64,6 +71,10 @@ h1, #guide, .nom { text-shadow:0 0 3px #0A0F1E, 0 0 12px rgba(10,15,30,.95), 0 2
 .plaque.vise { border-color:#FFC454; }
 .plaque.choisi::before { content:"✓"; color:#0A0F1E; }
 #etiquette { width:auto; min-height:0; padding:.2rem .7rem; border:0; border-radius:99px; background:rgba(10,15,30,.86); color:#FFC454; font-size:.9rem; white-space:nowrap; }
+/* Pendant l'avis, « J'ai fini » est un vrai bouton (Sam, 26/12 : pas assez visible) : contour d'abord, plein dès un choix. */
+#etiquette.fini { pointer-events:auto; min-height:44px; padding:.5rem 1.3rem; border:2px solid #FFC454; font-size:1.05rem; font-weight:700; box-shadow:0 4px 18px rgba(0,0,0,.45); transition:background .25s, color .25s; }
+.pose:not(.la) #etiquette { pointer-events:none; }
+#etiquette.fini.pret { background:#FFC454; color:#0A0F1E; box-shadow:0 0 22px rgba(255,196,84,.6); }
 
 /* La feuille du bas. Elle remonte au-dessus du clavier (--clavier, posé par client.js). */
 #fiche { position:fixed; left:12px; right:12px; bottom:calc(max(12px, env(safe-area-inset-bottom)) + var(--clavier, 0px)); max-width:460px; max-height:calc(100% - 24px - var(--clavier, 0px)); overflow:auto; margin:0 auto; background:rgba(10,15,30,.95); border:1.5px solid #6474AD; border-radius:1.4rem; padding:1.1rem; transform:translateY(125%); visibility:hidden; transition:transform .4s cubic-bezier(.2,.9,.3,1.1), visibility 0s .4s; }
@@ -207,7 +218,14 @@ html.jour h1 .jaune, html.jour .etape b, html.jour .puces.badges span, html.jour
 html.jour .puces.badges span { border-color:#8A5200; }
 html.jour button.mode { background:rgba(255,255,255,.92); border-color:#7C88B8; }
 html.jour button.mode svg { stroke:#8A5200; }
-html.jour h1, html.jour #guide, html.jour .nom { text-shadow:0 0 3px #fff, 0 0 12px rgba(255,255,255,.95), 0 2px 0 rgba(255,255,255,.9); }
+html.jour .nom { text-shadow:0 0 3px #fff, 0 0 12px rgba(255,255,255,.95), 0 2px 0 rgba(255,255,255,.9); }
+/* Titre de jour (Sam, 26/12 : « améliorer leur visibilité, pas changer leur couleur ni mettre des fonds opaques ») :
+   les lettres gardent leurs couleurs et leur mouvement ; un contour crème net les détache de la carte. */
+/* Contour crème autour des lettres, fait d'ombres nettes dans huit directions : il ne mord jamais dans les lettres,
+   même sur un vieux téléphone (un vrai contour « text-stroke » les ronge quand « paint-order » n'est pas compris). */
+html.jour h1 { text-shadow:2.5px 0px 0 #FFFDF7, -2.5px 0px 0 #FFFDF7, 0px 2.5px 0 #FFFDF7, 0px -2.5px 0 #FFFDF7, 1.75px 1.75px 0 #FFFDF7, -1.75px 1.75px 0 #FFFDF7, 1.75px -1.75px 0 #FFFDF7, -1.75px -1.75px 0 #FFFDF7, 0 4px 8px rgba(90,66,24,.22); }
+html.jour #guide { text-shadow:2px 0px 0 #FFFDF7, -2px 0px 0 #FFFDF7, 0px 2px 0 #FFFDF7, 0px -2px 0 #FFFDF7, 1.4px 1.4px 0 #FFFDF7, -1.4px 1.4px 0 #FFFDF7, 1.4px -1.4px 0 #FFFDF7, -1.4px -1.4px 0 #FFFDF7; color:#1B2550; }
+html.jour .marque .plus { color:#0A0F1E; background:rgba(255,253,247,.9); box-shadow:inset 0 0 0 2px #0A0F1E; }
 html.jour #fiche { background:rgba(255,255,255,.96); border-color:#AEB9DE; }
 html.jour #fiche h2, html.jour dl.recap dd, html.jour ol.pas b, html.jour .mot blockquote { color:#0A0F1E; }
 html.jour #fiche p, html.jour #fiche h2.discret, html.jour .etape, html.jour .declare, html.jour dl.recap dt, html.jour ol.pas, html.jour .ligne small, html.jour .voiture small, html.jour .mot figcaption, html.jour .lieux button span, html.jour button.lien { color:#3F4A75; }
@@ -236,6 +254,8 @@ html.jour .plaque.choisi { background:#FFC454; border-color:#FFC454; }
 html.jour .plaque.choisi::before { color:#0A0F1E; }
 html.jour .plaque.vise { border-color:#B36B00; }
 html.jour #etiquette, html.jour .repere { background:rgba(255,255,255,.94); }
+html.jour #etiquette.fini { border-color:#8A5200; }
+html.jour #etiquette.fini.pret { background:#8A5200; color:#fff; box-shadow:0 4px 18px rgba(138,82,0,.4); }
 html.jour .repere { color:#0A0F1E; }
 html.jour .sceau.photo { background:#E1E7FA; }
 html.jour button:focus-visible, html.jour input:focus-visible, html.jour a:focus-visible { outline-color:#8A5200; }
@@ -271,22 +291,46 @@ html.jour #fiche button.jeu { border-color:#C9B48A; background:#FFF8EA; color:#1
 html.jour #fiche button.jeu b { color:#8A5200; }
 html.jour #fiche button.jeu span { color:#4A5578; }
 
-/* Le cadeau à gagner, dans la ville : il rebondit deux fois, puis attend. */
-#appat { pointer-events:auto; width:auto; min-height:44px; padding:.3rem .2rem; border:0; background:none; display:flex; flex-direction:column; align-items:center; gap:.1rem; }
+/* Le bouton pour jouer, posé juste au-dessus de la feuille, à droite (Sam, 26/12 : « on ne voit même pas,
+   et c'est pas évident que c'est pour jouer »). Une vraie pastille de bouton, bleu nuit bordée de jaune, la
+   même de jour et de nuit pour trancher sur la carte claire comme sur la sombre : un dessin (boîte s'il y a
+   un cadeau, manette sinon), le verbe en gros, et dessous ce qu'on y gagne. Elle rebondit deux fois. */
+/* Accrochée au bord haut de la feuille, à cheval dessus : elle passe donc devant la feuille. */
+#poseAppat { z-index:1; }
+#appat { pointer-events:auto; width:auto; min-height:52px; padding:.4rem 1rem .4rem .55rem; display:flex; align-items:center; gap:.55rem; text-align:left;
+  border:2px solid #FFC454; border-radius:99px; background:#0A0F1E; color:#fff; box-shadow:0 6px 20px rgba(10,15,30,.45), 0 0 18px rgba(255,196,84,.35); }
 .pose:not(.la) #appat { pointer-events:none; }
-#appat .cadeau { margin:0; filter:drop-shadow(0 0 14px rgba(255,196,84,.75)); }
-.pose.la #appat .cadeau { animation:rebond .7s .45s cubic-bezier(.3,1.5,.5,1) 2; }
-@keyframes rebond { 40% { transform:translateY(-18px) scale(1.06); } }
-#appatMot { padding:.2rem .7rem; border-radius:99px; background:rgba(10,15,30,.9); color:#FFC454; font-size:.9rem; white-space:nowrap; }
+.pose.la #appat { animation:rebond .7s .45s cubic-bezier(.3,1.5,.5,1) 2; }
+@keyframes rebond { 40% { transform:translateY(-12px) scale(1.04); } }
+#appat .cadeau { flex:none; margin:-14px -15px -13px -14px; transform:scale(.52); }
+#appat .cadeau b { animation:none; }
+/* Pour qu'on le remarque sans qu'il fatigue (Sam, 26/12 : « l'animer pour le rendre plus évident ») : toutes
+   les six secondes, le dessin se trémousse une seconde et un halo jaune s'élargit autour du bouton. Plus rien
+   dès que le client a déjà joué une fois (classe « calme »), ni si le téléphone demande moins d'animations. */
+#appat { position:relative; }
+#appat::after { content:''; position:absolute; inset:-2px; border-radius:99px; border:2px solid #FFC454; opacity:0; pointer-events:none; }
+.pose.la #appat:not(.calme) .cadeau { animation:tremousse 6s 2.4s infinite; }
+.pose.la #appat:not(.calme)::after { animation:halo 6s 2.4s infinite; }
+#appat:active { transform:scale(.97); }
+@keyframes tremousse { 0%, 15%, 100% { transform:scale(.52) rotate(0); } 3% { transform:scale(.6) rotate(-14deg); } 6% { transform:scale(.6) rotate(12deg); } 9% { transform:scale(.58) rotate(-8deg); } 12% { transform:scale(.55) rotate(5deg); } }
+@keyframes halo { 0% { opacity:.75; transform:scale(1); } 16% { opacity:0; transform:scale(1.16, 1.5); } 100% { opacity:0; transform:scale(1.16, 1.5); } }
+#appat .mots { display:flex; flex-direction:column; line-height:1.15; }
+#appatMot { font-size:1.1rem; font-weight:800; }
+#appatSous { font-size:.82rem; font-weight:600; color:#FFC454; white-space:nowrap; }
+/* Sans cadeau à gagner : la boîte devient une manette (corps, croix à gauche, deux boutons à droite). */
+#appat.libre .cadeau { width:64px; height:40px; margin:-9px -15px -9px -14px; }
+#appat.libre .cadeau i { top:0; height:auto; border-radius:20px; }
+#appat.libre .cadeau i::after { left:11px; top:17px; bottom:auto; width:18px; height:6px; border-radius:2px; }
+#appat.libre .cadeau b { left:17px; right:auto; top:11px; width:6px; height:18px; border-radius:2px; background:#2557D6; transform:none; }
+#appat.libre .cadeau b::after { left:24px; top:3px; bottom:auto; width:8px; height:8px; border-radius:50%; box-shadow:10px 5px 0 #2557D6; }
 button.jouer { border-color:#FFC454; color:#FFC454; }
-@media (prefers-reduced-motion: reduce) { .pose.la #appat .cadeau, #jeu.fini .hud b { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .pose.la #appat, .pose.la #appat .cadeau, .pose.la #appat::after, #jeu.fini .hud b { animation:none !important; } }
 
 html.jour .hud { background:rgba(255,255,255,.94); border-color:#8A5200; }
 html.jour .hud span { color:#1B2550; }
 html.jour .hud b { color:#8A5200; text-shadow:2px 2px 0 #FFD98A; }
 html.jour #jeu button.lien, html.jour button.jouer { color:#8A5200; text-shadow:0 0 3px #fff, 0 0 10px #fff; }
 html.jour button.jouer { border-color:#8A5200; text-shadow:none; }
-html.jour #appatMot { background:rgba(255,255,255,.94); color:#8A5200; }
 
 /* Le signe de chargement : une pastille au-dessus de la feuille, avec une boucle qui tourne. */
 #charge { position:fixed; left:50%; top:60%; z-index:3; transform:translateX(-50%); display:flex; align-items:center; gap:.55rem; max-width:calc(100% - 2rem); padding:.45rem .9rem; border-radius:99px; border:1.5px solid #34478C; background:rgba(10,15,30,.94); color:#EEF1FB; font-size:.95rem; white-space:nowrap; pointer-events:none; }
