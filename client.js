@@ -522,7 +522,8 @@
     oterTrace();
     if (V()) V().oterPoint();
     if (revient || installee()) V().toutAllumer();
-    V().titre(`${SALUT}.`, `C’est ${chauffeur.nom}.`);
+    // Le chauffeur se présente comme tel dès le titre (demande de Sam, 26/12).
+    V().titre(`${SALUT}.`, `C’est ${chauffeur.nom}, votre chauffeur.`);
     // Le mot d'accueil du chauffeur (K8), s'il en a écrit un : c'est lui qui parle, et c'est dit.
     const mot = typeof chauffeur.accueil === 'string' && chauffeur.accueil.trim() ? chauffeur.accueil.trim() : '';
     guide.textContent = mot ? '' : chauffeur.reservation ? 'Où est-ce que je vous emmène ?' : revient || installee() ? 'Ravi de vous revoir.' : 'Merci pour ce trajet.';
@@ -847,6 +848,10 @@
       const adresse = l.cle === 'depart' || l.cle === 'arrivee';
       const champ = el('input', { id: 'trajet-' + l.cle, type: l.type ?? 'text', inputmode: l.type === 'tel' ? 'tel' : l.type === 'email' ? 'email' : undefined, autocapitalize: l.type === 'email' ? 'none' : undefined, autocomplete: l.auto, maxlength: l.type === 'datetime-local' ? undefined : String(l.maxi), placeholder: l.aide || undefined, 'aria-describedby': 'trajet-alerte', enterkeyhint: l.cle === 'telephone' ? 'send' : 'next' });
       champ.value = trajet[l.cle];
+      // Adresses : pas de correction automatique. Sur iPhone, une correction pas encore validée (« Eiffel » proposé
+      // au-dessus du clavier) se validait juste après le choix d'une adresse et l'annulait.
+      if (adresse) { champ.setAttribute('autocorrect', 'off'); champ.setAttribute('spellcheck', 'false'); }
+      const dejaCherche = new Map();   // les recherches déjà faites pendant cette visite : la liste revient tout de suite
       if (l.cle === 'quand') {
         // Pas avant dans 30 minutes ; à l'heure de Paris, au format qu'attend ce champ.
         const tot = new Date(Date.now() + 35 * 60000 + avanceDeParis(Date.now()));
@@ -857,22 +862,44 @@
       const bloc = adresse ? el('div', {}, ligne, liste) : ligne;
       let recherche = 0, tour = 0;
       /** Les lieux proposés sous la ligne ; en toucher un le choisit. */
+      // Pendant que des adresses sont proposées (retour de Sam, 26/12) : la feuille ne garde que la ligne
+      // qu'on écrit et quatre adresses au plus. La ligne reste ainsi visible juste au-dessus du clavier, au
+      // lieu d'être poussée hors de l'écran par la liste. Les autres lignes reviennent dès qu'on a choisi.
+      const seule = (oui) => { bloc.classList.toggle('ici', oui); formulaire.classList.toggle('cherche', oui); };
+      const vider = () => { liste.replaceChildren(); seule(false); };
       const proposer = (trouves) => {
-        liste.replaceChildren(...trouves.map((t) => {
+        seule(trouves.length > 0 && document.activeElement === champ);
+        liste.replaceChildren(...trouves.slice(0, 4).map((t) => {
           const texte = t.adresse && !t.adresse.startsWith(t.nom) ? `${t.nom}, ${t.adresse}` : t.adresse || t.nom;
           const b = el('button', { type: 'button', role: 'option' }, el('b', {}, t.nom), t.adresse ? el('span', {}, t.adresse) : null);
-          b.addEventListener('click', () => {
+          // Sur iPhone, l'appui fait d'abord quitter la ligne : le clavier se ferme, la feuille descend, et le
+          // « clic » tombe à côté de l'adresse (retour de Sam, 26/12 : « je n'arrive pas à sélectionner »).
+          // On choisit donc dès que le doigt se lève sur l'adresse, sans laisser la ligne perdre la main.
+          let choisi = false;
+          const garder = (ev) => ev.preventDefault();
+          b.addEventListener('pointerdown', garder); b.addEventListener('mousedown', garder);
+          // Le doigt a glissé (défilement de la feuille, geste pour la refermer) : ce n'est pas un choix.
+          let pose = null;
+          b.addEventListener('touchstart', (ev) => { const t = ev.touches[0]; pose = t ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+          b.addEventListener('touchend', (ev) => {
+            const t = ev.changedTouches[0];
+            if (!ev.cancelable || !pose || !t || Math.hypot(t.clientX - pose.x, t.clientY - pose.y) > 10) return;
+            ev.preventDefault(); choisir();
+          });
+          b.addEventListener('click', () => choisir());
+          const choisir = () => {
+            if (choisi) return; choisi = true;
             champ.value = texte.slice(0, l.maxi); trajet[l.cle] = champ.value;
             // Le lieu repart tel que le serveur l'a proposé, avec son sceau : c'est lui qui fait foi pour le prix.
             lieux[l.cle] = t;
             // Une recherche encore en route ne doit pas rouvrir la liste.
             ++tour; clearTimeout(recherche);
-            liste.replaceChildren(); ligne.classList.add('ok');
+            vider(); ligne.classList.add('ok');
             void chiffrer();
             // La ligne suivante encore vide prend la main : le client enchaîne sans chercher.
             const apres = champs.find((c) => !ligneBonne(c.l));
             if (apres && apres.l.cle !== 'quand') apres.champ.focus(); else champ.blur();
-          });
+          };
           return b;
         }));
       };
@@ -886,22 +913,37 @@
       champ.addEventListener('input', () => {
         alerte.textContent = '';
         if (adresse) {
+          // Un changement arrivé après le choix, alors que la ligne n'a plus la main (correction automatique
+          // du téléphone) : ce n'est pas le client qui écrit. Le choix tient, son texte est remis.
+          if (lieux[l.cle] && document.activeElement !== champ) { champ.value = trajet[l.cle]; return; }
           // Le texte a changé : le lieu choisi ne vaut plus, et le prix non plus.
           if (lieux[l.cle]) { lieux[l.cle] = null; void chiffrer(); }
           clearTimeout(recherche);
           const texte = champ.value.trim(), moi = ++tour;
-          if (texte.length < 3) liste.replaceChildren();
+          if (texte.length < 3) vider();
           else recherche = setTimeout(async () => {
-            try { const r = await servir('adresses', { q: texte }); if (moi === tour) proposer(r.lieux ?? []); } catch { /* pas de liste : le client réessaie en écrivant */ }
-          }, 350);
+            try {
+              const cle = texte.toLowerCase();
+              const trouves = dejaCherche.get(cle) ?? (await servir('adresses', { q: texte })).lieux ?? [];
+              if (trouves.length) dejaCherche.set(cle, trouves);   // une liste vide (panne passagère) ne se garde pas
+              if (moi === tour) proposer(trouves);
+            } catch { /* pas de liste : le client réessaie en écrivant */ }
+          }, 220);   // un court silence après la dernière lettre (350 ms avant : la liste tardait)
         }
         suivre(false);
       });
       champ.addEventListener('change', () => { suivre(true); if (l.cle === 'quand') void chiffrer(); });
+      if (adresse) {
+        // Le client quitte la ligne sans choisir : les autres lignes reviennent (après l'appui sur une adresse,
+        // qui fait lui aussi quitter la ligne). Il y revient : la liste reprend toute la feuille.
+        champ.addEventListener('blur', () => setTimeout(() => { if (bloc.classList.contains('ici') && document.activeElement !== champ) seule(false); }, 250));
+        champ.addEventListener('focus', () => { if (liste.childElementCount) seule(true); });
+      }
       // « Suivant » sur le clavier passe à la ligne d'après ; seule la dernière ligne envoie.
       champ.addEventListener('keydown', (ev) => {
         const apres = document.getElementById('trajet-' + (LIGNES[LIGNES.indexOf(l) + 1] ?? {}).cle);
-        if (ev.key === 'Enter' && apres) { ev.preventDefault(); apres.focus(); }
+        // Les autres lignes reviennent d'abord : une ligne cachée ne peut pas prendre la main.
+        if (ev.key === 'Enter' && apres) { ev.preventDefault(); if (adresse) seule(false); apres.focus(); }
       });
       ligne.classList.toggle('ok', ligneBonne(l));
       return { l, champ, ligne, bloc };

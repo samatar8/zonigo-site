@@ -573,6 +573,10 @@
       dernierGeste = calme.matches ? -1e9 : -1.6;
     } else {
       auto.x *= L / avant.L; auto.y *= H / avant.H; but.x = auto.x; but.y = auto.y;
+      // La taille de l'écran change pendant la montée d'ouverture (la barre de Safari se replie, sur iPhone) :
+      // la voiture continue de monter vers le titre au lieu de rester en bas, cachée sous la feuille.
+      // « -1.6 » : personne n'a encore touché la ville depuis l'ouverture.
+      if (dernierGeste === -1.6 && temps < 3) { but.x = L * 0.52; but.y = H * 0.2; }
       route = [];
     }
     clients = [];
