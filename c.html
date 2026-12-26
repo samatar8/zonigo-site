@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://fmbbmvmkrtfrdrekoggk.supabase.co; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="/media/logo.png">
-<link rel="stylesheet" href="/client.css?v=20261226-11">
+<link rel="stylesheet" href="/client.css?v=20261226-13">
 <!-- Page du client d'un chauffeur (décision K1 du 25/12/2026) : zonigo.fr/c?k=<code>, ouverte par le QR code
      du chauffeur. Le CHAUFFEUR est en avant (son nom, son véhicule) ; ZoniGo ne signe qu'en bas.
      Le client peut réserver un trajet et voit son prix tout de suite (K4 : tout sur une feuille, la ville s'anime toute seule pendant qu'il écrit),
@@ -21,9 +21,12 @@
      client.css, changer leur « ?v= ». -->
 </head>
 <body>
-<canvas id="ville" aria-label="Paris la nuit. Glissez le doigt pour conduire la voiture jusqu'au point jaune."></canvas>
+<canvas id="ville" aria-label="Paris, la nuit. Glissez le doigt pour conduire la voiture jusqu'au point jaune."></canvas>
 <main>
-  <button class="marque" type="button" id="chauffeur" hidden><span class="objet sceau" id="sceau" aria-hidden="true"></span><span class="nom"><span id="nom"></span><small id="vehicule"></small></span><span class="plus" aria-hidden="true">Son parcours</span></button>
+  <div class="haut">
+  <button class="marque" type="button" id="chauffeur" hidden><span class="objet sceau" id="sceau" aria-hidden="true"></span><span class="nom"><span id="nom"></span><small id="vehicule"></small></span><span class="plus" aria-hidden="true">Son profil</span></button>
+  <button class="mode" type="button" id="mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="soleil" cx="12" cy="12" r="4.6"/><path class="soleil" d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8"/><path class="lune" d="M20 14.2A8.3 8.3 0 0 1 9.8 4 8.3 8.3 0 1 0 20 14.2z"/></svg></button>
+  </div>
   <h1 id="titre">Un instant…</h1>
   <p id="guide"></p>
 </main>
@@ -34,10 +37,12 @@
   <div class="pose"><button class="plaque objet" type="button" aria-pressed="false" data-id="ambiance" data-m="Même ambiance">L'ambiance</button></div>
   <div class="pose"><button class="plaque objet" type="button" aria-pressed="false" data-id="discretion" data-m="Même discrétion">La discrétion</button></div>
 </div>
+<!-- Les deux bouts du trajet, nommés dans la ville pendant que le prix arrive (K8). -->
+<span class="repere" id="repereA" aria-hidden="true"></span><span class="repere" id="repereB" aria-hidden="true"></span>
 <div class="pose" id="poseEtiquette"><button id="etiquette" type="button">Par ici</button></div>
 <div id="fiche" role="dialog" aria-live="polite"></div>
 <div id="pied"><img src="/media/logo.png" alt="">Propulsé par ZoniGo · <a href="/confidentialite#clients">Confidentialité</a></div>
-<script src="/client.js?v=20261226-11"></script>
-<script src="/ville-client.js?v=20261226-11"></script>
+<script src="/client.js?v=20261226-13"></script>
+<script src="/ville-client.js?v=20261226-13"></script>
 </body>
 </html>

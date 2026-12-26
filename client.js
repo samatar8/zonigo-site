@@ -36,11 +36,39 @@
   const fiche = $('fiche'), guide = $('guide');
   const poses = [...document.querySelectorAll('#avis .pose')], plaques = poses.map((p) => p.firstElementChild);
   const poseEtiquette = $('poseEtiquette'), etiquette = $('etiquette');
-  const heure = new Date().getHours();
-  const SALUT = heure >= 6 && heure < 19 ? 'Bonjour' : 'Bonsoir';
   const V = () => window.__ville;
 
   const adresse = new URLSearchParams(location.search);
+  // « Bonjour » entre 6 h et 19 h à Paris, « Bonsoir » ensuite : le salut suit l'heure, pas les couleurs.
+  const heure = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  const SALUT = heure >= 6 && heure < 19 ? 'Bonjour' : 'Bonsoir';
+  // Mode jour ou nuit (K8, choix de Sam le 26/12) : la page suit le réglage du téléphone (clair ou sombre),
+  // et le client peut en changer avec le bouton en haut à droite. Son choix est gardé sur son téléphone.
+  // « ?ville=jour » ou « ?ville=nuit » force l'un ou l'autre, pour les essais.
+  // La classe « jour » est posée ici, avant que ville-client.js ne dessine la ville.
+  const CLE_MODE = 'zonigo.mode';
+  const reglageClair = window.matchMedia('(prefers-color-scheme: light)');
+  const modeChoisi = () => {
+    if (adresse.get('ville') === 'jour' || adresse.get('ville') === 'nuit') return adresse.get('ville');
+    try { const m = localStorage.getItem(CLE_MODE); return m === 'jour' || m === 'nuit' ? m : null; } catch { return null; }
+  };
+  let clair = (modeChoisi() ?? (reglageClair.matches ? 'jour' : 'nuit')) === 'jour';
+  const boutonMode = $('mode');
+  function poserMode() {
+    document.documentElement.classList.toggle('jour', clair);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', clair ? '#EEF1FB' : '#0A0F1E');
+    $('ville').setAttribute('aria-label', `Paris, ${clair ? 'de jour' : 'la nuit'}. Glissez le doigt pour conduire la voiture jusqu’au point jaune.`);
+    boutonMode.setAttribute('aria-label', clair ? 'Passer en mode nuit' : 'Passer en mode jour');
+    window.__ville?.mode(clair);
+  }
+  poserMode();
+  boutonMode.addEventListener('click', () => {
+    clair = !clair;
+    try { localStorage.setItem(CLE_MODE, clair ? 'jour' : 'nuit'); } catch { /* navigation privée */ }
+    poserMode();
+  });
+  // Le téléphone passe en clair ou en sombre pendant la visite : la page suit, sauf si le client a choisi lui-même.
+  reglageClair.addEventListener?.('change', () => { if (modeChoisi() === null) { clair = reglageClair.matches; poserMode(); } });
   const code = (adresse.get('k') ?? '').trim().toLowerCase();
   // « r » : la page a été gardée sur l'écran d'accueil, le client revient voir son chauffeur.
   const revient = adresse.get('r') === '1';
@@ -209,8 +237,29 @@
   // ---------- La feuille du bas ----------
 
   let tourParcours = 0;   // la minuterie de l'animation du parcours : toute nouvelle feuille l'arrête
-  function ouvrirFiche(...contenu) { clearTimeout(tourParcours); fiche.classList.remove('parcours', 'papier'); fiche.replaceChildren(...contenu.flat(Infinity).filter(Boolean)); fiche.classList.add('ouverte'); etat = 'question'; }
+  // Refermer une feuille (K8) : plus de bouton « Fermer ». On touche la poignée en haut de la feuille,
+  // on glisse la feuille vers le bas, ou on touche la ville. `aLaFermeture` dit ce qui se passe ensuite.
+  let aLaFermeture = null, villeFerme = false;
+  function ouvrirFiche(...contenu) { clearTimeout(tourParcours); aLaFermeture = null; fiche.classList.remove('parcours', 'papier', 'sous'); fiche.replaceChildren(...contenu.flat(Infinity).filter(Boolean)); fiche.classList.add('ouverte'); etat = 'question'; }
   function fermerFiche() { if (document.activeElement) document.activeElement.blur(); fiche.classList.remove('ouverte'); }
+  function refermer() {
+    if (!aLaFermeture || !fiche.classList.contains('ouverte')) return;
+    const suite = aLaFermeture; aLaFermeture = null;
+    fermerFiche(); suite();
+  }
+  /**
+   * Rend la feuille ouverte refermable. La poignée est un vrai bouton (clavier, lecteur d'écran).
+   * `parLaVille` : toucher la ville la referme aussi ; faux quand la ville sert à conduire.
+   */
+  function fermable(suite, parLaVille = true) {
+    aLaFermeture = suite; villeFerme = parLaVille;
+    fiche.prepend(el('button', { type: 'button', class: 'poignee', 'aria-label': 'Fermer', onclick: refermer }));
+  }
+  // Glisser la feuille vers le bas : seulement si elle est en haut de son contenu, et pas depuis une ligne à remplir.
+  let glisse = null;
+  fiche.addEventListener('touchstart', (e) => { glisse = aLaFermeture && fiche.scrollTop <= 0 && !(e.target instanceof HTMLInputElement) ? e.touches[0].clientY : null; }, { passive: true });
+  fiche.addEventListener('touchend', (e) => { if (glisse !== null && e.changedTouches[0].clientY - glisse > 60) refermer(); glisse = null; }, { passive: true });
+  $('ville').addEventListener('pointerdown', () => { if (villeFerme) refermer(); });
   const choix = (...boutons) => el('div', { class: 'choix' }, boutons);
 
   function demanderPrenom() {
@@ -308,7 +357,8 @@
         c.length ? el('div', { class: 'puces' }, c.map((b) => el('span', {}, b.textContent))) : null,
         choix(oui ? boutonTrajet() : null,
           oui && !installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { fermerFiche(); setTimeout(installer, 350); }, chauffeur.reservation ? undefined : 'fort') : null,
-          bouton(oui ? 'Son parcours' : 'Fermer', () => { fermerFiche(); setTimeout(oui ? () => { voirChauffeur(true); } : menu, 350); })));
+          oui ? bouton('Son profil', () => { fermerFiche(); setTimeout(() => { voirChauffeur(true); }, 350); }) : null));
+      fermable(() => setTimeout(menu, 350));
       etat = 'fin';
     }, 700);
   }
@@ -321,6 +371,7 @@
     if (force !== true && fiche.classList.contains('ouverte')) return;   // une question est déjà posée : on ne la remplace pas
     const avant = etat;
     poseEtiquette.classList.remove('la');
+    oterTrace();
     V().oterPoint();   // pas de point jaune sous la fiche : la voiture ne doit pas « arriver » pendant qu'on lit
     // « Son parcours » (K5) : ce que le chauffeur déclare (courses, note, ancienneté, badges), montré
     // étape par étape pendant que la voiture allume un quartier pour chacune. Quatre étapes au plus.
@@ -350,14 +401,15 @@
       declare || gardent ? el('p', { class: 'declare' }, [declare, gardent].filter(Boolean).join(' ')) : null,
       // Le bouton qui fait avancer reste sous les yeux ; le détail du véhicule et le contact se lisent en dessous.
       choix(avant === 'menu' || avant === 'fin' ? boutonTrajet() : null,
-        bouton(avant === 'trajet' ? 'Revenir à mon trajet' : 'Fermer', () => {
-          fermerFiche();
-          if (retourner()) return;
-          if (avant === 'menu' || avant === 'fin') { setTimeout(menu, 350); return; }
-          etat = avant;
-          if (avant === 'accueil' || avant === 'avis') { retour = true; poseEtiquette.classList.add('la'); }
-        }, avant === 'trajet' || avant === 'suivi' ? 'fort' : '')),
+        // Pendant une réservation, le retour reste un vrai bouton : c'est la suite attendue.
+        avant === 'trajet' || avant === 'suivi' ? bouton(avant === 'trajet' ? 'Revenir à mon trajet' : 'Revenir à ma réservation', refermer, 'fort') : null),
       recap(), choix(contact()));
+    fermable(() => {
+      if (retourner()) return;
+      if (avant === 'menu' || avant === 'fin') { setTimeout(menu, 350); return; }
+      etat = avant;
+      if (avant === 'accueil' || avant === 'avis') { retour = true; poseEtiquette.classList.add('la'); }
+    });
     // Feuille moins haute : la ville reste visible au-dessus, là où la voiture allume un quartier par étape.
     fiche.classList.add('parcours'); fiche.scrollTop = 0;
     jouerParcours(etapes.length);
@@ -382,7 +434,7 @@
     if (parcoursArrive || fiche.classList.contains('parcours')) return;
     const libre = etat === 'trajet' || etat === 'suivi';
     if (libre) { clearTimeout(veille); fermerFiche(); parcoursArrive = true; setTimeout(() => { parcoursArrive = false; voirChauffeur(true); }, 350); return; }
-    // Depuis l'accueil (feuille des trois boutons) ou la fin d'un avis : le parcours remplace la feuille.
+    // Depuis l'accueil ou la fin d'un avis : le parcours remplace la feuille.
     const force = etat === 'menu' || etat === 'fin';
     voirChauffeur(force);
   });
@@ -400,12 +452,40 @@
     V().titre(`${chauffeur.nom},`, 'à portée de main.');
     guide.textContent = 'Sa page devient une icône sur votre téléphone.';
     ouvrirFiche(el('h2', {}, `Ajouter ${chauffeur.nom} à l’écran d’accueil`),
-      el('div', { class: 'icone' }, el('span', { class: 'sceau', 'aria-hidden': 'true' }, initiale()), el('span', {}, chauffeur.nom)),
+      el('div', { class: 'icone' }, photo ? el('span', { class: 'sceau photo', 'aria-hidden': 'true' }, el('img', { src: photo, alt: '' })) : el('span', { class: 'sceau', 'aria-hidden': 'true' }, initiale()), el('span', {}, chauffeur.nom)),
       el('ol', { class: 'pas' }, pomme
         ? [el('li', {}, 'Touchez le bouton ', el('b', {}, 'Partager'), ' de votre navigateur.'), el('li', {}, 'Choisissez ', el('b', {}, 'Sur l’écran d’accueil'), '.'), el('li', {}, 'Touchez ', el('b', {}, 'Ajouter'), '.')]
         : [el('li', {}, 'Ouvrez le ', el('b', {}, 'menu'), ' de votre navigateur (les trois points).'), el('li', {}, 'Choisissez ', el('b', {}, 'Ajouter à l’écran d’accueil'), '.'), el('li', {}, 'Validez.')]),
       choix(bouton('C’est fait', () => { fermerFiche(); setTimeout(menu, 350); }, 'fort')));
     etat = 'fin';
+  }
+
+  /**
+   * La photo ou le logo du chauffeur (K8), à la place de son initiale. Elle est lue à part, après la
+   * fiche, pour ne pas retarder la page. C'est une image JPEG gardée par ZoniGo : on vérifie qu'elle en
+   * a bien la forme avant de la montrer. Si elle manque ou ne se lit pas, l'initiale reste.
+   */
+  let photo = '';
+  async function montrerPhoto() {
+    let recue;
+    try { recue = await appeler('photo_page_client', { p_code: code }); } catch { return; }
+    if (typeof recue !== 'string' || !recue.startsWith('/9j/') || !/^[A-Za-z0-9+/=]+$/.test(recue)) return;
+    const image = new Image();
+    image.onload = () => {
+      photo = image.src;
+      // Purement décorative ici : le nom du chauffeur est écrit juste à côté.
+      $('sceau').replaceChildren(el('img', { src: photo, alt: '' }));
+      $('sceau').classList.add('photo');
+      if (V()) V().titre();   // l'en-tête a grandi : la ville remesure ce que la voiture peut bousculer
+      // L'icône de l'écran d'accueil prend aussi son visage, recadré en carré.
+      try {
+        const toile = el('canvas', { width: '180', height: '180' }), g = toile.getContext('2d');
+        const c = Math.min(image.naturalWidth, image.naturalHeight);
+        g.drawImage(image, (image.naturalWidth - c) / 2, (image.naturalHeight - c) / 2, c, c, 0, 0, 180, 180);
+        document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', toile.toDataURL('image/jpeg', 0.85));
+      } catch { /* l'icône à l'initiale reste */ }
+    };
+    image.src = 'data:image/jpeg;base64,' + recue;
   }
 
   /** Icône et nom utilisés par le téléphone quand la page est ajoutée à l'écran d'accueil. */
@@ -439,17 +519,19 @@
   function menu() {
     etat = 'menu';
     poses.forEach((p) => p.classList.remove('la')); poseEtiquette.classList.remove('la');
+    oterTrace();
     if (V()) V().oterPoint();
     if (revient || installee()) V().toutAllumer();
-    V().titre(`Je suis ${chauffeur.nom},`, 'votre chauffeur.');
-    guide.textContent = chauffeur.reservation ? 'Où est-ce que je vous emmène ?' : revient || installee() ? 'Ravi de vous revoir.' : 'Merci pour ce trajet.';
-    const valises = chauffeur.valises > 0 ? `${chauffeur.valises} valise${chauffeur.valises > 1 ? 's' : ''}` : null;
+    V().titre(`${SALUT}.`, `C’est ${chauffeur.nom}.`);
+    // Le mot d'accueil du chauffeur (K8), s'il en a écrit un : c'est lui qui parle, et c'est dit.
+    const mot = typeof chauffeur.accueil === 'string' && chauffeur.accueil.trim() ? chauffeur.accueil.trim() : '';
+    guide.textContent = mot ? '' : chauffeur.reservation ? 'Où est-ce que je vous emmène ?' : revient || installee() ? 'Ravi de vous revoir.' : 'Merci pour ce trajet.';
     setTimeout(() => {
       if (etat !== 'menu') return;
-      ouvrirFiche(el('h2', {}, `${SALUT}, à votre service`),
-        el('div', { class: 'puces info' }, [`${chauffeur.places} passager${chauffeur.places > 1 ? 's' : ''}`, valises, paiements(), chauffeur.secteur].filter(Boolean).map((t) => el('span', {}, t))),
+      // Deux actions seulement (K8) : réserver, donner un avis. La fiche du chauffeur s'ouvre en touchant sa photo.
+      ouvrirFiche(
+        mot ? el('figure', { class: 'mot' }, el('blockquote', {}, `«\u00A0${mot}\u00A0»`), el('figcaption', {}, `Écrit par ${chauffeur.nom}`)) : null,
         choix(boutonTrajet(),
-          bouton('Son parcours', () => { etat = 'menu'; voirChauffeur(true); }),
           lesBons().length ? bouton('Mon dernier bon de commande', () => void voirBon(lesBons().at(-1), menu)) : null,
           bouton('Donner un avis', () => { fermerFiche(); V().eteindre(); plaques.forEach((b, i) => { b.classList.remove('choisi'); b.setAttribute('aria-pressed', 'false'); dedans[i] = false; }); manque = null; accueillir(); }, chauffeur.reservation ? undefined : 'fort')));
       etat = 'menu';
@@ -524,6 +606,46 @@
   const quartierBon = (i) => (i < 3 ? ligneBonne(LIGNES[i]) : ligneBonne(LIGNES[3]) && ligneBonne(LIGNES[4]));
   const allumes = [false, false, false, false];
   let titreTrajet = '';   // le dernier titre posé, pour ne pas le rejouer à chaque lettre
+  // Le prix arrive comme un moment (K8) : la feuille se baisse, la voiture trace le trajet, l'arrivée
+  // s'allume, puis la feuille remonte, repliée sur le prix. `replie` : les trois lignes du trajet sont cachées.
+  let replie = false;
+  let momentJoue = '';    // le trajet (départ et arrivée) dont le moment a déjà été joué : il ne se rejoue pas
+  let momentEnCours = 0;  // la minuterie de secours du moment
+  let finDuMoment = null; // ce qui termine le moment en cours (montre le prix, remonte la feuille) ; null hors d'un moment
+  const reperes = [$('repereA'), $('repereB')];
+  /** Efface le trajet tracé dans la ville et ses deux étiquettes. */
+  function oterTrace() {
+    clearTimeout(momentEnCours); finDuMoment = null;
+    reperes.forEach((r) => r.classList.remove('la'));
+    if (V()) V().tracer();
+  }
+  /**
+   * Où poser le départ et l'arrivée dans la ville : dans la bande visible entre le titre et la feuille
+   * repliée, en gardant la VRAIE direction du trajet (le nord en haut). Seule la longueur est adaptée à l'écran.
+   */
+  function boutsDuTrajet(depart, arrivee) {
+    const haut = document.querySelector('main').getBoundingClientRect().bottom + 34;
+    const bas = Math.max(haut + 80, innerHeight - 395);
+    const gauche = 46, droite = innerWidth - 46;
+    let dx = (arrivee.longitude - depart.longitude) * Math.cos(depart.latitude * Math.PI / 180), dy = depart.latitude - arrivee.latitude;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy) || Math.hypot(dx, dy) < 1e-9) { dx = 1; dy = -0.4; }
+    // La plus grande longueur qui tient dans la bande, sans dépasser ce qui reste agréable à suivre des yeux.
+    const k = Math.min((droite - gauche) / Math.abs(dx || 1e-9), (bas - haut) / Math.abs(dy || 1e-9), 340 / Math.hypot(dx, dy));
+    const cx = (gauche + droite) / 2, cy = (haut + bas) / 2;
+    return [{ x: cx - dx * k / 2, y: cy - dy * k / 2 }, { x: cx + dx * k / 2, y: cy + dy * k / 2 }];
+  }
+  /** Pose une étiquette près d'un bout du trajet, du côté opposé à l'autre bout, sans sortir de l'écran. */
+  function poserRepere(r, texte, ici, autre) {
+    r.textContent = texte;
+    // Au-dessus du point. Pour le point du bas, quand les deux sont presque l'un sous l'autre, l'étiquette
+    // se met À CÔTÉ du point (vers le milieu de l'écran) : en dessous, elle passait sous la feuille du prix.
+    const aCote = ici.y > autre.y && Math.abs(ici.x - autre.x) < 120;
+    const cote = ici.x < innerWidth / 2 ? 1 : -1;
+    const x = aCote ? ici.x + cote * (r.offsetWidth / 2 + 22) : ici.x;
+    r.style.setProperty('left', Math.max(70, Math.min(innerWidth - 70, x)) + 'px');
+    r.style.setProperty('top', (aCote ? ici.y : ici.y - 26) + 'px');
+    r.classList.add('la');
+  }
   /** Le client a demandé moins d'animations à son téléphone : les quartiers s'allument, la voiture ne part pas seule. */
   const calme = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -621,13 +743,26 @@
   /** La feuille unique. `refus` : ce que le serveur a répondu à un premier envoi. */
   function lancerTrajet(refus) {
     poses.forEach((p) => p.classList.remove('la')); poseEtiquette.classList.remove('la');
-    V().eteindre(); allumes.fill(false); titreTrajet = '';
+    oterTrace();
+    V().eteindre(); allumes.fill(false); titreTrajet = ''; replie = false;
     guide.textContent = '';
     const alerte = el('p', { class: 'alerte', role: 'alert', id: 'trajet-alerte' }, refus ?? '');
     const envoyer = el('button', { class: 'fort', type: 'submit' }, 'Continuer');
     // Le prix : vide tant que départ, arrivée et moment ne sont pas choisis.
-    const montant = el('b', {}), detail = el('span', {});
-    const prix = el('div', { class: 'prix', role: 'status', hidden: true }, montant, el('div', {}, el('strong', {}, 'Prix fixe, tout compris'), detail));
+    // Le montant monte de zéro au prix : il n'est pas lu chiffre par chiffre, le lecteur d'écran reçoit le prix entier.
+    const montant = el('b', { 'aria-hidden': 'true' }), detail = el('span', {}), enMots = el('span', { class: 'vu' });
+    const prix = el('div', { class: 'prix', role: 'status', hidden: true }, montant, enMots, el('div', {}, el('strong', {}, 'Prix fixe, tout compris'), detail));
+    /** Le prix monte de zéro jusqu'à lui, en moins d'une seconde. */
+    const monter = (jusqua) => {
+      const debut = performance.now();
+      const pas = (t) => {
+        if (!devis || devis.prix !== jusqua) return;
+        const k = Math.min(1, (t - debut) / 800);
+        montant.textContent = `${Math.round(jusqua * (1 - (1 - k) ** 3))} €`;
+        if (k < 1) requestAnimationFrame(pas);
+      };
+      requestAnimationFrame(pas);
+    };
     let attente = 0, numero = 0;
     let montrer = () => {};   // défini plus bas, quand les lignes existent
 
@@ -636,9 +771,9 @@
       devis = d;
       prix.hidden = !d;
       // Le moment est redit en mots, à l'heure de Paris : le client voit ce qu'il réserve avant d'envoyer.
-      if (d) { montant.textContent = `${d.prix} €`; detail.textContent = `${d.quand} · ${String(d.km).replace('.', ',')} km · environ ${d.minutes} min`; }
-      // Plus de prix (le trajet a changé) : on revient au premier temps.
-      if (!d) suite = false;
+      if (d) { montant.textContent = enMots.textContent = `${d.prix} €`; detail.textContent = `${d.quand} · ${String(d.km).replace('.', ',')} km · environ ${d.minutes} min`; }
+      // Plus de prix (le trajet a changé) : on revient au premier temps, les lignes du trajet reviennent.
+      if (!d) { suite = false; replie = false; oterTrace(); }
       montrer();
       titreTrajet = ''; animerTrajet();
     };
@@ -649,10 +784,63 @@
       if (!lieux.depart || !lieux.arrivee || !quand) return;
       try {
         const d = await servir('prix', { depart: lieux.depart, arrivee: lieux.arrivee, moment: quand.toISOString(), cadeau: aCadeau() });
-        if (moi === numero && etat === 'trajet') poserDevis(d);
+        if (moi !== numero || etat !== 'trajet') return;
+        // Premier prix de ce trajet : il arrive comme un moment. Ensuite (autre heure, retour sur la feuille), il s'affiche simplement.
+        const cle = lieux.depart.sceau + lieux.arrivee.sceau;
+        if (cle === momentJoue || calme.matches || document.documentElement.classList.contains('clavier')) { poserDevis(d); return; }
+        // Le client est encore dans une ligne (il règle l'heure, par exemple) : on ne lui retire pas la
+        // feuille des mains. Le prix s'affiche, et le moment se joue quand il quitte la ligne.
+        const enMain = document.activeElement;
+        if (enMain instanceof HTMLInputElement && fiche.contains(enMain)) {
+          poserDevis(d);
+          enMain.addEventListener('blur', () => setTimeout(() => {
+            if (moi !== numero || etat !== 'trajet' || devis !== d || suite || momentJoue === cle || !fiche.classList.contains('ouverte')) return;
+            if (document.activeElement instanceof HTMLInputElement && fiche.contains(document.activeElement)) return;
+            momentJoue = cle; jouerMoment(d, moi);
+          }, 250), { once: true });
+          return;
+        }
+        momentJoue = cle;
+        jouerMoment(d, moi);
       } catch (e) {
         if (moi === numero) alerte.textContent = e.pourLeClient ?? 'Le prix n’a pas pu être calculé. Vérifiez votre connexion.';
       }
+    };
+
+    /**
+     * Le moment du prix : la feuille se baisse, la voiture va au départ puis trace le trajet jusqu'à
+     * l'arrivée, qui s'allume ; le prix monte alors de zéro et la feuille remonte toute seule, repliée
+     * sur lui. Le client n'a rien à toucher. S'il part ou change le trajet entre-temps, tout s'arrête.
+     */
+    const jouerMoment = (d, moi) => {
+      const depart = lieux.depart, arrivee = lieux.arrivee;
+      clearTimeout(attente);
+      fermerFiche();
+      // Les quartiers des lignes s'éteignent : la ville ne montre plus que le trajet.
+      V().eteindre(); allumes.fill(false); allumes[0] = allumes[1] = allumes[2] = true;
+      // Un titre court, posé AVANT de mesurer la place qui reste : le trajet se dessine sous lui.
+      titreTrajet = 'moment'; V().titre('Votre trajet', 'se dessine.');
+      const [a, b] = boutsDuTrajet(depart, arrivee);
+      poserRepere(reperes[0], bref(depart.nom), a, b);
+      reperes[1].classList.remove('la');
+      let fini = false;
+      /** `arrivee` : la voiture est vraiment arrivée (sinon c'est le secours, ou l'écran qui a changé). */
+      const fin = (estArrivee) => {
+        if (fini) return; fini = true;
+        clearTimeout(momentEnCours); finDuMoment = null;
+        if (moi !== numero || etat !== 'trajet') { oterTrace(); return; }
+        // « … s’allume » seulement si le quartier s'est vraiment allumé.
+        poserRepere(reperes[1], estArrivee ? `${bref(arrivee.nom)} s’allume` : bref(arrivee.nom), b, a);
+        replie = true;
+        poserDevis(d); monter(d.prix);
+        fiche.classList.add('ouverte');
+        // Le clavier physique et le lecteur d'écran reprennent là où l'on continue.
+        envoyer.focus({ preventScroll: true });
+      };
+      finDuMoment = fin;
+      V().tracer(a, b, () => fin(true));
+      // Secours : si la voiture est détournée (le client a touché la ville), le prix arrive quand même.
+      momentEnCours = setTimeout(() => fin(false), 3600);
     };
 
     const champs = LIGNES.map((l) => {
@@ -735,11 +923,14 @@
     const plein = bouton('', () => { offre = false; alerte.textContent = ''; montrer(); titreTrajet = ''; animerTrajet(); envoyer.focus(); formulaire.requestSubmit(envoyer); }, 'lien');
     const fin = el('p', { class: 'fin' }, `${chauffeur.nom} seul voit vos coordonnées.`);
     // Second temps : le trajet se replie dans la ligne du prix ; ce lien le rouvre.
-    const modifier = bouton('Modifier le trajet', () => { suite = false; offre = false; alerte.textContent = ''; montrer(); titreTrajet = ''; animerTrajet(); }, 'lien');
+    const modifier = bouton('Modifier le trajet', () => { suite = false; offre = false; replie = false; alerte.textContent = ''; montrer(); titreTrajet = ''; animerTrajet(); }, 'lien');
     /** Met la feuille dans son temps : le trajet et « Continuer », ou le nom et « Réserver à … ». */
     montrer = () => {
-      champs.slice(0, 3).forEach((c) => { c.bloc.hidden = suite; });
-      paire.hidden = champs[5].bloc.hidden = fin.hidden = modifier.hidden = !suite;
+      // Après le moment du prix, les trois lignes du trajet se replient : il reste le prix et « Continuer ».
+      const cache = suite || (replie && Boolean(devis));
+      champs.slice(0, 3).forEach((c) => { c.bloc.hidden = cache; });
+      paire.hidden = champs[5].bloc.hidden = fin.hidden = !suite;
+      modifier.hidden = !cache;
       const peutProposer = Boolean(devis) && chauffeur.propositions === true && !devis.remise;
       if (!peutProposer) offre = false;
       proposer.hidden = suite || !peutProposer;
@@ -776,6 +967,7 @@
       champs.forEach((c) => { trajet[c.l.cle] = c.champ.value.trim().slice(0, c.l.maxi); c.ligne.classList.toggle('ok', ligneBonne(c.l)); c.champ.removeAttribute('aria-invalid'); });
       // Premier temps : seules les trois lignes du trajet comptent.
       const fautive = champs.slice(0, suite ? 6 : 3).find((c) => !ligneBonne(c.l));
+      if (fautive && fautive.bloc.hidden) { replie = false; montrer(); }
       if (fautive) { alerte.textContent = fautive.l.manque; fautive.champ.setAttribute('aria-invalid', 'true'); fautive.champ.focus(); animerTrajet(); return; }
       if (!devis) { alerte.textContent = 'Un instant, le prix arrive.'; void chiffrer(); return; }
       // Une proposition se fait sous le prix du chauffeur : au-dessus, autant réserver.
@@ -794,7 +986,7 @@
       void envoyerTrajet();
     });
     ouvrirFiche(el('div', { class: 'entete' }, el('h2', { class: 'discret' }, 'Votre trajet'),
-      bouton('Annuler', () => { clearTimeout(attente); numero++; etat = 'menu'; fermerFiche(); V().eteindre(); setTimeout(menu, 350); }, 'lien')), formulaire);
+      bouton('Annuler', () => { clearTimeout(attente); numero++; etat = 'menu'; fermerFiche(); oterTrace(); V().eteindre(); setTimeout(menu, 350); }, 'lien')), formulaire);
     etat = 'trajet';
     // La feuille revient après un refus : le prix déjà reçu (ou mis à jour par le serveur) est remontré.
     if (devis) poserDevis(devis); else void chiffrer();
@@ -829,7 +1021,7 @@
     if (refus || !recu || !recu.jeton) { lancerTrajet(refus ?? 'La réservation n’est pas partie. Renvoyez-la.'); return; }
     prenomDit = prenomDe(trajet.prenom);
     if (!offre) garderCadeau(false);   // le cadeau a servi
-    garderSuivi({ jeton: recu.jeton, prenom: prenomDit });
+    garderSuivi({ jeton: recu.jeton, prenom: prenomDit }); statutVu = '';
     trajet.depart = ''; trajet.arrivee = ''; trajet.quand = ''; trajet.propose = ''; lieux.depart = null; lieux.arrivee = null; devis = null; suite = false; offre = false;
     void suivreReservation();
   }
@@ -837,8 +1029,33 @@
   // ---------- Suivre sa réservation ----------
   let veille = 0;   // la relecture régulière, tant que la réservation n'est pas finalisée
 
-  /** La barre en trois traits : réservée, enregistrée, finalisée. */
-  const barre = (pleins) => el('div', { class: 'barre', role: 'img', 'aria-label': `Étape ${pleins} sur 3` }, [0, 1, 2].map((i) => el('i', { class: i < pleins ? 'plein' : undefined })));
+  let statutVu = '';   // le dernier statut montré pendant cette visite : sert à voir la finalisation arriver
+  let auRetour = false;   // le client rouvre la page d'une réservation qu'il a déjà vue finalisée
+
+  /** « Orly » plutôt que « Aéroport de Paris-Orly » : le nom d'un lieu, au plus court, pour un titre ou une étiquette. */
+  const bref = (lieu) => court(lieu).replace(/^Aéroport (de |d’|d')?(Paris[- ])?/i, '').trim() || court(lieu);
+  /** Le jour de Paris d'un instant, compté en jours entiers. */
+  const jourDeParis = (t) => Math.floor((t + avanceDeParis(t)) / 86400000);
+  /** « J-3 avant Orly. », « C’est demain. », « C’est aujourd’hui. » : ce qui reste avant le trajet. */
+  const compteARebours = (r) => {
+    const n = jourDeParis(new Date(r.moment).getTime()) - jourDeParis(Date.now());
+    if (n <= 0) return 'C’est aujourd’hui.';
+    if (n === 1) return 'C’est demain.';
+    // « Orly » plutôt que « Aéroport de Paris-Orly » ; un nom encore trop long pour un titre laisse la place à « votre trajet ».
+    const ou = bref(r.arrivee);
+    return `J-${n} avant ${ou.length >= 2 && ou.length <= 14 ? ou : 'votre trajet'}.`;
+  };
+  /**
+   * « 3e trajet avec Sam » et ses pastilles (K8). Le rang vient du serveur, compté sur les réservations
+   * FINALISÉES de ce client avec ce chauffeur : jamais un chiffre inventé. Sans rang, rien n'est montré.
+   */
+  const trajetsFaits = (rang) => {
+    if (!Number.isInteger(rang) || rang < 1) return null;
+    const premier = rang <= 4 ? 1 : rang - 3;
+    return el('div', { class: 'trajets' },
+      el('small', {}, `${rang === 1 ? '1er' : `${rang}e`} trajet avec ${chauffeur.nom}`),
+      el('div', { class: 'pastilles', 'aria-hidden': 'true' }, [0, 1, 2, 3, 4].map((i) => el('i', { class: premier + i <= rang ? 'plein' : undefined }, String(premier + i)))));
+  };
 
   /** Un fichier de calendrier pour ce trajet (une heure par défaut si la durée manque). */
   function calendrier(r) {
@@ -861,8 +1078,9 @@
   /** Lit la réservation gardée sur ce téléphone et montre où elle en est. Se relit seule tant qu'elle n'est pas finalisée. */
   async function suivreReservation() {
     clearTimeout(veille);
+    oterTrace();
     const suivi = lireSuivi();
-    if (!suivi) { menu(); return; }
+    if (!suivi) { statutVu = ''; menu(); return; }
     etat = 'suivi';
     const qui = suivi.prenom ? `, ${suivi.prenom}` : '';
     let r;
@@ -870,14 +1088,14 @@
       r = await appeler('suivre_reservation', { p_jeton: suivi.jeton });
     } catch {
       V().titre('Pas de', 'connexion.');
-      setTimeout(() => { ouvrirFiche(el('h2', {}, 'Votre envoi est bien parti'), el('p', {}, 'Il n’a pas pu être relu pour le moment.'), choix(bouton('Réessayer', () => { fermerFiche(); void suivreReservation(); }, 'fort'), bouton('Fermer', () => { fermerFiche(); setTimeout(menu, 350); }))); etat = 'suivi'; }, 400);
+      setTimeout(() => { ouvrirFiche(el('h2', {}, 'Votre envoi est bien parti'), el('p', {}, 'Il n’a pas pu être relu pour le moment.'), choix(bouton('Réessayer', () => { fermerFiche(); void suivreReservation(); }, 'fort'))); fermable(() => setTimeout(menu, 350)); etat = 'suivi'; }, 400);
       return;
     }
     // Effacée par le chauffeur, trop ancienne, ou trajet passé depuis plus de trois heures : on repart de zéro.
     if (!r || r.statut === 'sans_suite' || new Date(r.moment).getTime() < Date.now() - 3 * 3600000) {
       // Le trajet est passé : son bon reste retrouvable depuis l'accueil.
       if (r && r.statut === 'finalisee') ajouterBon(suivi.jeton);
-      garderSuivi(null); menu(); return;
+      garderSuivi(null); statutVu = ''; menu(); return;
     }
     // Pendant une proposition, aucun prix n'est encore convenu : le résumé n'en porte pas.
     const enProposition = ['proposee', 'contre', 'refusee'].includes(r.statut);
@@ -894,20 +1112,33 @@
       }
       delete fiche.dataset.suivi;
       if (oui) { void suivreReservation(); return; }
-      garderSuivi(null); fermerFiche(); V().eteindre(); setTimeout(menu, 350);
+      garderSuivi(null); statutVu = ''; fermerFiche(); V().eteindre(); setTimeout(menu, 350);
     };
     const appelerChauffeur = chauffeur.telephone ? el('a', { class: 'bouton', href: 'tel:' + chauffeur.telephone }, `Appeler ${chauffeur.nom}`) : null;
-    const fermer = bouton('Fermer', () => { clearTimeout(veille); fermerFiche(); setTimeout(menu, 350); });
-    let contenu;
+    // Refermer la feuille ramène à l'accueil, d'où « Voir ma réservation » la rouvre.
+    const versAccueil = () => { clearTimeout(veille); setTimeout(menu, 350); };
+    // `conduire` : la feuille reste petite et la ville sert à conduire ; la toucher ne referme donc rien.
+    let contenu, fermeture = versAccueil, conduire = false;
+    guide.textContent = '';
     if (r.statut === 'finalisee') {
-      V().toutAllumer();
-      V().titre(`À ${r.quand.split(' ')[0]}${qui}.`, `${chauffeur.nom} sera là.`);
-      contenu = [barre(3), el('h2', {}, 'Réservation finalisée'), resume,
+      // La finalisation arrive sous les yeux du client : deux appels de phares, puis toute la ville s'allume.
+      const enDirect = statutVu !== '' && statutVu !== 'finalisee';
+      if (enDirect && !calme.matches) { V().saluer(); setTimeout(() => { if (etat === 'suivi') V().toutAllumer(); }, 900); } else V().toutAllumer();
+      // Le client revient plus tard (K8) : on le salue et on compte les jours. La première fois, les mots validés par Sam.
+      // C'est décidé une fois par visite : une relecture ne change pas le titre en cours de route.
+      if (statutVu === '') auRetour = suivi.vue === true; else if (enDirect) auRetour = false;
+      const dejaVue = auRetour;
+      if (dejaVue) V().titre(`${SALUT}${qui}.`, compteARebours(r));
+      else V().titre(`À ${r.quand.split(' ')[0]}${qui}.`, `${chauffeur.nom} sera là.`);
+      if (suivi.vue !== true) { garderSuivi(null); garderSuivi({ ...suivi, vue: true }); }
+      contenu = [el('h2', {}, 'Réservation finalisée'), resume,
         r.voiture ? el('p', { class: 'voiture' }, el('small', {}, 'Votre voiture'), r.voiture, r.plaque ? el('span', { class: 'immat' }, r.plaque) : null) : null,
+        trajetsFaits(r.rang),
         // Le bon de commande passe devant dès qu'il est prêt (identité du chauffeur écrite).
         choix(r.bon ? bouton('Mon bon de commande', () => { clearTimeout(veille); void voirBon(suivi.jeton, () => void suivreReservation()); }, 'fort') : null,
-          bouton('Ajouter à mon calendrier', () => calendrier(r), r.bon ? undefined : 'fort'), appelerChauffeur,
-          chauffeur.reservation ? bouton('Réserver un autre trajet', () => { clearTimeout(veille); fermerFiche(); setTimeout(lancerTrajet, 350); }) : null, fermer)];
+          // Au retour du client, le calendrier a déjà été proposé : il laisse la place.
+          dejaVue ? null : bouton('Ajouter à mon calendrier', () => calendrier(r), r.bon ? undefined : 'fort'), appelerChauffeur,
+          chauffeur.reservation ? bouton('Réserver un autre trajet', () => { clearTimeout(veille); fermerFiche(); setTimeout(lancerTrajet, 350); }, dejaVue && !r.bon ? 'fort' : undefined) : null)];
       // Relue de temps en temps : si le chauffeur ne peut finalement plus l'assurer, le client le voit.
       veille = setTimeout(() => { if (etat === 'suivi' && !document.hidden) void suivreReservation(); }, 60000);
     } else if (r.statut === 'indisponible') {
@@ -915,39 +1146,56 @@
       V().titre(`Désolé${qui}.`, 'Ce moment est pris.');
       contenu = [el('h2', {}, `${chauffeur.nom} ne peut pas assurer ce trajet`), resume,
         el('p', {}, 'Rien n’est réservé. Choisissez un autre moment, ou appelez-le.'),
-        choix(bouton('Choisir un autre moment', () => { garderSuivi(null); fermerFiche(); setTimeout(lancerTrajet, 350); }, 'fort'), appelerChauffeur, fermer)];
+        choix(bouton('Choisir un autre moment', () => { garderSuivi(null); statutVu = ''; fermerFiche(); setTimeout(lancerTrajet, 350); }, 'fort'), appelerChauffeur)];
     } else if (r.statut === 'proposee') {
       // Sa proposition est chez le chauffeur. Rien n'est réservé tant qu'il n'a pas répondu.
+      V().eteindre();
       V().titre(`C’est envoyé${qui}.`, `${chauffeur.nom} vous répond.`);
-      contenu = [barre(1), el('h2', {}, `Votre proposition : ${r.propose} €`), resume,
+      conduire = true;
+      if (!calme.matches) guide.textContent = 'Faites un tour dans Paris : la voiture suit votre doigt.';
+      contenu = [el('h2', {}, `Votre proposition : ${r.propose} €`), resume,
         el('p', {}, `La réponse de ${chauffeur.nom} arrive ici. Rien n’est réservé pour l’instant.`),
-        choix(!installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { clearTimeout(veille); fermerFiche(); setTimeout(installer, 350); }, 'fort') : null, appelerChauffeur, fermer)];
+        !installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { clearTimeout(veille); fermerFiche(); setTimeout(installer, 350); }, 'lien') : null];
       veille = setTimeout(() => { if (etat === 'suivi' && !document.hidden) void suivreReservation(); }, 20000);
     } else if (r.statut === 'contre') {
       // Le chauffeur propose un prix entre les deux : un oui réserve tout de suite, un non ne réserve rien.
       V().titre(`${chauffeur.nom} vous propose`, `${r.contre} €.`);
-      contenu = [barre(2), el('h2', {}, `${r.contre} € pour ce trajet`), resume,
+      fermeture = null;   // une réponse est attendue : oui ou non
+      contenu = [el('h2', {}, `${r.contre} € pour ce trajet`), resume,
         el('p', {}, `Vous aviez proposé ${r.propose} €. À ${r.contre} €, votre réservation est finalisée tout de suite.`),
         choix(bouton(`Réserver à ${r.contre} €`, () => void repondre(true), 'fort'), bouton('Non merci', () => void repondre(false)), appelerChauffeur)];
     } else if (r.statut === 'refusee') {
       // Le chauffeur garde son prix : le client peut encore réserver à ce prix, en un geste.
       V().titre(`Le prix de ${chauffeur.nom} :`, `${r.prix} €.`);
+      fermeture = null;   // une réponse est attendue : oui ou non
       contenu = [el('h2', {}, `${chauffeur.nom} garde son prix`), resume,
         el('p', {}, `Votre proposition de ${r.propose} € n’a pas été retenue. Rien n’est réservé.`),
         choix(bouton(`Réserver à ${r.prix} €`, () => void repondre(true), 'fort'), bouton('Non merci', () => void repondre(false)), appelerChauffeur)];
     } else {
-      V().toutAllumer();
+      // Pendant que le chauffeur finalise (K8) : la feuille reste petite, la ville est au client, qui peut
+      // y conduire la voiture. Elle s'allumera toute entière à la finalisation.
+      conduire = true;
+      V().eteindre();
       V().titre(`C’est noté${qui}.`, 'Dernière étape.');
-      contenu = [barre(2), el('h2', {}, 'Réservation enregistrée'), resume,
+      if (!calme.matches) guide.textContent = 'Faites un tour dans Paris : la voiture suit votre doigt.';
+      contenu = [el('h2', {}, 'Réservation enregistrée'), resume,
         el('p', {}, `${chauffeur.nom} finalise votre réservation. Votre confirmation arrive ici.`),
-        choix(!installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { clearTimeout(veille); fermerFiche(); setTimeout(installer, 350); }, 'fort') : null, appelerChauffeur, fermer)];
+        !installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { clearTimeout(veille); fermerFiche(); setTimeout(installer, 350); }, 'lien') : null];
       // On relit toutes les 20 secondes tant que la page est regardée.
       veille = setTimeout(() => { if (etat === 'suivi' && !document.hidden) void suivreReservation(); }, 20000);
     }
     // Une relecture qui ne change rien ne rejoue pas la feuille.
-    const signature = r.statut + r.quand + (r.bon ? 'b' : '');
+    statutVu = r.statut;
+    const signature = r.statut + r.quand + (r.bon ? 'b' : '') + (r.rang ?? '');
     if (fiche.dataset.suivi === signature && fiche.classList.contains('ouverte')) { etat = 'suivi'; return; }
-    setTimeout(() => { ouvrirFiche(contenu); fiche.dataset.suivi = signature; etat = 'suivi'; }, fiche.classList.contains('ouverte') ? 0 : 600);
+    setTimeout(() => {
+      ouvrirFiche(contenu); fiche.dataset.suivi = signature;
+      // La feuille s'arrête sous le titre (« À samedi, Léa. Sam sera là. ») : il reste lisible, le reste défile.
+      fiche.style.setProperty('--sous', Math.round(document.querySelector('main').getBoundingClientRect().bottom) + 'px');
+      fiche.classList.add('sous'); fiche.scrollTop = 0;
+      if (fermeture) fermable(fermeture, !conduire);
+      etat = 'suivi';
+    }, fiche.classList.contains('ouverte') ? 0 : 600);
   }
   /** « 06 12 34 56 78 » : un numéro français se lit par paires ; les autres restent tels quels. */
   const telEnClair = (n) => (/^0\d{9}$/.test(n ?? '') ? n.replace(/(\d{2})(?=\d)/g, '$1 ') : n ?? '');
@@ -969,14 +1217,15 @@
     etat = 'question';
     let b;
     try { b = await appeler('lire_bon_commande', { p_jeton: jeton }); } catch { b = undefined; }
-    const fermer = bouton('Fermer', () => { fermerFiche(); setTimeout(retour, 350); });
+    const fermeture = () => setTimeout(retour, 350);
     // Un bon établi par un autre chauffeur n'a rien à faire sur cette page.
     if (b && b.code !== code) b = null;
     if (!b) {
       // Effacé, ou pas encore établi : on le dit simplement, sans oublier la clé (il peut arriver plus tard).
       ouvrirFiche(el('h2', {}, b === null ? 'Ce bon n’est pas disponible' : 'Pas de connexion ?'),
         el('p', {}, b === null ? `Demandez-le à ${chauffeur.nom} : il peut vous l’envoyer.` : 'Le bon n’a pas pu être lu pour le moment.'),
-        choix(b === null ? null : bouton('Réessayer', () => void voirBon(jeton, retour), 'fort'), fermer));
+        choix(b === null ? null : bouton('Réessayer', () => void voirBon(jeton, retour), 'fort')));
+      fermable(fermeture);
       return;
     }
     const ligne = (nom, ...valeurs) => el('div', {}, el('small', {}, nom), valeurs.filter(Boolean).map((v) => el('span', {}, v)));
@@ -995,7 +1244,8 @@
         ligne('Registre des VTC et SIREN', `${b.registre} · SIREN ${b.siren}`),
         ligne('Chauffeur et véhicule', `${b.chauffeur} · ${b.voiture}${b.plaque ? ` · ${b.plaque}` : ''}`),
         el('p', { class: 'total' }, el('span', {}, 'Prix fixe'), el('b', {}, `${b.prix} €`))),
-      choix(bouton('Enregistrer (PDF)', () => print(), 'fort'), partager, fermer));
+      choix(bouton('Enregistrer (PDF)', () => print(), 'fort'), partager));
+    fermable(fermeture);
     fiche.classList.add('papier'); fiche.scrollTop = 0;
   }
 
@@ -1029,10 +1279,13 @@
     chauffeur = recu;
     $('sceau').textContent = initiale();
     $('nom').textContent = chauffeur.nom;
-    $('vehicule').textContent = `${voitureEnClair()} · ${categorie()}`;
-    $('chauffeur').setAttribute('aria-label', `${chauffeur.nom}, ${voitureEnClair()}, ${categorie()}. Voir son parcours`);
+    // Une ligne courte (K8) : la voiture à reconnaître. La catégorie et le reste sont dans « Son parcours ».
+    // Sur deux lignes nettes (« Votre chauffeur », puis la voiture) : la coupure ne tombe plus au milieu.
+    $('vehicule').textContent = `Votre chauffeur\n${voitureEnClair()}`;
+    $('chauffeur').setAttribute('aria-label', `${chauffeur.nom}, votre chauffeur, ${voitureEnClair()}. Voir son profil`);
     $('chauffeur').hidden = false;
     preparerIcone();
+    if (chauffeur.photo === true) void montrerPhoto();
     // Arrivée par le lien privé de l'e-mail (K6) : la clé de la réservation est dans l'adresse. On la range
     // sur ce téléphone, on l'ôte de l'adresse (elle ne reste ni à l'écran ni dans un partage), puis on montre
     // la réservation si elle est à venir, sinon directement le bon.
@@ -1074,6 +1327,10 @@
   function replacer() {
     placer();
     if (!V()) return;
+    // Un moment du prix en cours ne se perd pas : on le termine tout de suite (le prix s'affiche, la
+    // feuille remonte), puis on efface le tracé, dont les points ne correspondent plus à l'écran.
+    if (finDuMoment) finDuMoment(false);
+    oterTrace();
     V().oterPoint();
     if (etat === 'trajet') allumes.forEach((oui, i) => { if (oui) { const q = quartier(i); V().lumiere('trajet' + i, q.x, q.y, true); } });
   }

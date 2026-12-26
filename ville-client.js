@@ -29,6 +29,19 @@
   let sombre, allumee, masque, calque; // ville éteinte, ville allumée, zones éclairées, mélange
   let tour = { x: 0, y: 0, h: 0 }; // tour Eiffel
   const MASQUE = 0.25;             // la lumière est floue : un quart de la taille suffit
+  // CLIENT (K8) : en mode jour, la ville est claire et les phares sont éteints. C'est client.js,
+  // chargé avant ce fichier, qui pose la classe « jour » sur la page.
+  // Le client peut changer de mode sur la page : `jour` et le jaune `OR` ne sont donc pas figés (voir `mode`).
+  let jour = document.documentElement.classList.contains('jour');
+  // Les couleurs de la ville : de nuit ou de jour, éteinte ou allumée. Mêmes rues, autres couleurs.
+  const COULEURS = {
+    nuit: { rue: '#121A33', bloc: '#0B1124', parc: '#0D1A22', seine: '#101D42', place: '#1B2546', tour: '#212D57' },
+    nuitAllumee: { rue: '#2F4080', bloc: '#16204A', parc: '#17463A', seine: '#2A5BD0', place: '#FFC454', tour: '#FFC454', fenetres: 'rgba(255,196,84,.6)', pointilles: 'rgba(255,214,140,.85)' },
+    jour: { rue: '#C3CEEC', bloc: '#EEF1FB', parc: '#CDE6D5', seine: '#A6C2F6', place: '#E9B24A', tour: '#7C88B8' },
+    jourAllume: { rue: '#FFE0A3', bloc: '#FFFBF1', parc: '#BFE6C9', seine: '#7FA9F5', place: '#F0A020', tour: '#C97F0A' },
+  };
+  // Le jaune des ondes et de la route : plus soutenu de jour, pour rester visible sur la ville claire.
+  let OR = jour ? '160,92,0' : '255,196,84';
 
   const nouvelleToile = (l, h) => {
     const c = document.createElement('canvas');
@@ -57,7 +70,8 @@
     g.scale(ech, ech);
     const r = hasard(75);
     const pas = 74 * taille;
-    const rue = lumiere ? '#2F4080' : '#121A33';
+    const C = COULEURS[jour ? (lumiere ? 'jourAllume' : 'jour') : (lumiere ? 'nuitAllumee' : 'nuit')];
+    const rue = C.rue;
     g.fillStyle = rue;
     g.fillRect(0, 0, L, H);
 
@@ -78,14 +92,14 @@
         if (k) g.lineTo(x, y); else g.moveTo(x, y);
       });
       g.closePath();
-      g.fillStyle = parc ? (lumiere ? '#17463A' : '#0D1A22') : (lumiere ? '#16204A' : '#0B1124');
+      g.fillStyle = parc ? C.parc : C.bloc;
       g.fill();
       // Fenêtres allumées : seulement visibles sous les phares
       const n = 3 + Math.floor(r() * 5);
       for (let k = 0; k < n; k++) {
         const x = mx + (r() - 0.5) * pas * 0.5, y = my + (r() - 0.5) * pas * 0.5;
-        if (!lumiere || parc) continue;
-        g.fillStyle = 'rgba(255,196,84,.6)';
+        if (!C.fenetres || parc) continue;
+        g.fillStyle = C.fenetres;
         g.fillRect(x, y, 2.2 * taille, 2.2 * taille);
       }
     }
@@ -96,15 +110,15 @@
     g.beginPath();
     for (let x = -40; x <= L + 40; x += 12) g.lineTo(x, ySeine(x));
     g.lineWidth = 46 * taille; g.strokeStyle = rue; g.stroke();
-    g.lineWidth = 36 * taille; g.strokeStyle = lumiere ? '#2A5BD0' : '#101D42'; g.stroke();
+    g.lineWidth = 36 * taille; g.strokeStyle = C.seine; g.stroke();
 
     const etoile = { x: L * 0.3, y: H * 0.2 };
     const avenue = (x1, y1, x2, y2) => {
       g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2);
       g.lineWidth = 13 * taille; g.strokeStyle = rue; g.stroke();
-      if (!lumiere) return;
+      if (!C.pointilles) return;
       g.setLineDash([1, 20 * taille]);
-      g.lineWidth = 3 * taille; g.strokeStyle = 'rgba(255,214,140,.85)'; g.stroke();
+      g.lineWidth = 3 * taille; g.strokeStyle = C.pointilles; g.stroke();
       g.setLineDash([]);
     };
     const loin = Math.hypot(L, H);
@@ -115,7 +129,7 @@
     avenue(L * 0.86, -20, L * 0.7, H + 20);
     g.beginPath(); g.arc(etoile.x, etoile.y, 24 * taille, 0, TAU); g.fillStyle = rue; g.fill();
     g.beginPath(); g.arc(etoile.x, etoile.y, 11 * taille, 0, TAU);
-    g.fillStyle = lumiere ? '#FFC454' : '#1B2546'; g.fill();
+    g.fillStyle = C.place; g.fill();
 
     dessinerTour(g, lumiere);
     return c;
@@ -126,7 +140,7 @@
     const { x, y, h } = tour;
     g.save();
     g.translate(x, y); g.scale(h, h);
-    g.strokeStyle = g.fillStyle = lumiere ? '#FFC454' : '#212D57';
+    g.strokeStyle = g.fillStyle = COULEURS[jour ? (lumiere ? 'jourAllume' : 'jour') : (lumiere ? 'nuitAllumee' : 'nuit')].tour;
     g.lineCap = g.lineJoin = 'round';
     g.lineWidth = 0.045;
     g.beginPath();
@@ -230,6 +244,8 @@
   // CLIENT : lien avec le parcours (défini dans client.js, chargé avant ce fichier)
   const parcours = window.__parcours;
   let fixes = [], toutAllume = false;
+  let trace = null;   // le trajet que la voiture est en train de tracer (K8)
+  let salut = 0;      // secondes d'appels de phares qui restent
   window.__ville = {
     auto,
     /** Allume ou éteint le quartier d'un avis. */
@@ -237,9 +253,29 @@
     lumiere(id, x, y, oui) { fixes = fixes.filter((f) => f.id !== id); if (oui) { fixes.push({ id, x, y, r: 20, neuf: true }); ondes.push({ x, y, t: 0.35 }); } },
     // La classe « allumee » pose un voile sombre derrière le titre : sur la ville claire, il resterait peu lisible.
     toutAllumer() { toutAllume = true; document.body.classList.add('allumee'); },
-    eteindre() { fixes = []; toutAllume = false; clients = []; document.body.classList.remove('allumee'); },
+    eteindre() { fixes = []; toutAllume = false; clients = []; trace = null; document.body.classList.remove('allumee'); },
     oterPoint() { clients = []; },
     aller(x, y) { but.x = x; but.y = y; dernierGeste = temps; },
+    /**
+     * Le prix arrive comme un moment (K8) : la voiture part de `a` et trace le trajet jusqu'à `b` en
+     * pointillés ; à l'arrivée, `b` s'allume et `arrive` est appelée, une seule fois. Sans arguments : tout s'efface.
+     */
+    tracer(a, b, arrive) {
+      trace = a && b ? { a, b, part: 0, arrive, parti: false } : null;
+      fixes = fixes.filter((f) => f.id !== 'arrivee');   // l'arrivée d'un trajet précédent s'éteint
+      if (trace) { but.x = a.x; but.y = a.y; dernierGeste = temps; }
+    },
+    /** Deux appels de phares : la réservation vient d'être finalisée. */
+    saluer() { salut = calme.matches ? 0 : 1.1; ondes.push({ x: auto.x, y: auto.y, t: 0.2 }); },
+    /** Passe la ville en mode jour (true) ou nuit (false) : mêmes rues, redessinées dans les autres couleurs. */
+    mode(clair) {
+      if (clair === jour) return;
+      jour = clair; OR = jour ? '160,92,0' : '255,196,84';
+      // Safari iPhone limite la mémoire des toiles : vider les anciennes avant d'en créer
+      for (const t of [sombre, allumee]) if (t) t.width = t.height = 0;
+      sombre = dessinerVille(false); allumee = dessinerVille(true);
+      if (pause) dessiner(0);   // animation en pause (touche Échap) : on montre quand même les nouvelles couleurs
+    },
     /**
      * Nouveau titre (une partie blanche, une partie jaune), puis on remesure tout ce que la voiture
      * peut bousculer. Les textes sont posés comme du texte, jamais comme du code : un nom de chauffeur
@@ -319,6 +355,32 @@
     }
   }
 
+  /** CLIENT (K8) : la voiture rejoint le départ, puis roule jusqu'à l'arrivée ; le trait la suit. */
+  function suivreTrace() {
+    if (!trace) return;
+    const { a, b } = trace, long = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    if (!trace.parti) {
+      // Au départ (ou tout près) : on part pour l'arrivée.
+      if (Math.hypot(a.x - auto.x, a.y - auto.y) < 26 * taille) { trace.parti = true; but.x = b.x; but.y = b.y; ondes.push({ x: a.x, y: a.y, t: 0.4 }); }
+      dernierGeste = temps;
+      return;
+    }
+    // La part du trajet déjà faite : la position de la voiture, ramenée sur la ligne droite.
+    const part = ((auto.x - a.x) * (b.x - a.x) + (auto.y - a.y) * (b.y - a.y)) / (long * long);
+    trace.part = Math.max(trace.part, borne(part, 0, 1));
+    if (trace.arrive) dernierGeste = temps;   // personne ne reprend la main avant l'arrivée
+    if (trace.arrive && Math.hypot(b.x - auto.x, b.y - auto.y) < 30 * taille) {
+      const suite = trace.arrive; trace.arrive = null; trace.part = 1;
+      fixes.push({ id: 'arrivee', x: b.x, y: b.y, r: 20, neuf: false });
+      ondes.push({ x: b.x, y: b.y, t: 0 }); scintille = Math.max(scintille, 1.2);
+      if (!calme.matches) for (let k = 0; k < 18; k++) {
+        const an = Math.random() * TAU, v = 60 + Math.random() * 210;
+        etincelles.push({ x: b.x, y: b.y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, t: 0, r: 1.4 + Math.random() * 2 });
+      }
+      suite();
+    }
+  }
+
   function prendreClients() {
     feterQuartiers();
     const portee = 32 * taille;
@@ -362,17 +424,20 @@
       d.addColorStop(0, `rgba(255,255,255,${force})`); d.addColorStop(1, 'rgba(255,255,255,0)');
       m.fillStyle = d; m.fillRect(x - r, y - r, r * 2, r * 2);
     };
-    rond(auto.x, auto.y, 95 * taille, 0.35);
+    // Les phares : allumés la nuit ; de jour, seulement le temps d'un appel de phares (deux éclats).
+    const eclat = salut > 0 && (salut > 0.75 || (salut < 0.5 && salut > 0.15));
+    const phares = jour ? eclat : !(salut > 0 && !eclat);
+    if (phares) rond(auto.x, auto.y, 95 * taille, eclat ? 0.7 : 0.35);
     // CLIENT : les quartiers des avis choisis restent allumés
     for (const f of fixes) { f.r += (150 - f.r) * 0.05; rond(f.x, f.y, f.r * taille, 0.2); }
     if (toutAllume) { m.fillStyle = 'rgba(255,255,255,.1)'; m.fillRect(0, 0, L, H); }
     // Le faisceau des phares
-    const p = 290 * taille;
+    const p = (eclat ? 380 : 290) * taille;
     m.translate(auto.x, auto.y); m.rotate(auto.a);
     const f = m.createRadialGradient(0, 0, 10, 0, 0, p);
     f.addColorStop(0, 'rgba(255,255,255,.6)'); f.addColorStop(1, 'rgba(255,255,255,0)');
     m.fillStyle = f;
-    for (const o of [0.46, 0.34, 0.2]) {
+    if (phares) for (const o of [0.46, 0.34, 0.2]) {
       m.beginPath(); m.moveTo(0, 0); m.arc(0, 0, p, -o, o); m.closePath(); m.fill();
     }
     m.restore();
@@ -388,7 +453,9 @@
     const f = ctx.createLinearGradient(20, 0, 130, 0);
     f.addColorStop(0, 'rgba(255,232,180,.34)'); f.addColorStop(1, 'rgba(255,232,180,0)');
     ctx.fillStyle = f;
-    ctx.beginPath(); ctx.moveTo(20, -9); ctx.lineTo(130, -46); ctx.lineTo(130, 46); ctx.lineTo(20, 9); ctx.fill();
+    // De jour, les phares sont éteints (sauf pendant un appel de phares).
+    const eclat = salut > 0 && (salut > 0.75 || (salut < 0.5 && salut > 0.15));
+    if (jour ? eclat : !(salut > 0 && !eclat)) { ctx.beginPath(); ctx.moveTo(20, -9); ctx.lineTo(130, -46); ctx.lineTo(130, 46); ctx.lineTo(20, 9); ctx.fill(); }
     const boite = (x, y, l, h, r, c) => {
       ctx.fillStyle = c; ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(x, y, l, h, r); else ctx.rect(x, y, l, h);
@@ -434,12 +501,27 @@
       ctx.globalAlpha = 1;
     }
 
+    // CLIENT (K8) : le trajet tracé, en pointillés du départ jusqu'où la voiture est arrivée, et ses deux bouts.
+    if (trace) {
+      const { a, b, part } = trace, bout = { x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part };
+      ctx.lineCap = 'round';
+      ctx.setLineDash([0.1, 9 * taille]);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(bout.x, bout.y);
+      ctx.strokeStyle = `rgb(${OR})`; ctx.lineWidth = 3.5 * taille; ctx.stroke();
+      ctx.setLineDash([]);
+      for (const [q, plein] of [[a, true], [b, part >= 1]]) {
+        ctx.beginPath(); ctx.arc(q.x, q.y, 7 * taille, 0, TAU);
+        ctx.fillStyle = plein ? '#FFC454' : jour ? '#EEF1FB' : '#0A0F1E'; ctx.fill();
+        ctx.lineWidth = 2.5 * taille; ctx.strokeStyle = plein ? '#0A0F1E' : `rgb(${OR})`; ctx.stroke();
+      }
+    }
+
     // La route parcourue
     ctx.lineCap = 'round';
     for (let i = 1; i < route.length; i++) {
       const p = route[i - 1], q = route[i], vie = 1 - (temps - q.t) / 1.3;
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
-      ctx.strokeStyle = `rgba(255,196,84,${(vie * 0.75).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(${OR},${(vie * 0.75).toFixed(3)})`;
       ctx.lineWidth = (1 + vie * 5) * taille; ctx.stroke();
     }
 
@@ -456,14 +538,14 @@
     ondes = ondes.filter((o) => (o.t += dt * 1.3) < 1);
     for (const o of ondes) {
       ctx.beginPath(); ctx.arc(o.x, o.y, (14 + o.t * 170) * taille, 0, TAU);
-      ctx.strokeStyle = `rgba(255,196,84,${(0.8 * (1 - o.t)).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(${OR},${(0.8 * (1 - o.t)).toFixed(3)})`;
       ctx.lineWidth = 3 * (1 - o.t) + 0.5; ctx.stroke();
     }
     etincelles = etincelles.filter((e) => (e.t += dt * 1.5) < 1);
     for (const e of etincelles) {
       e.x += e.vx * dt; e.y += e.vy * dt; e.vx *= Math.exp(-3 * dt); e.vy *= Math.exp(-3 * dt);
       ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (1 - e.t) * taille + 0.3, 0, TAU);
-      ctx.fillStyle = '#FFE1A1'; ctx.fill();
+      ctx.fillStyle = jour ? '#E39A12' : '#FFE1A1'; ctx.fill();
     }
     dessinerVoiture();
   }
@@ -519,7 +601,8 @@
     if (pause) return;
     const dt = borne((ms - avantMs) / 1000, 0, 0.04);
     avantMs = ms; temps += dt; scintille = Math.max(0, scintille - dt);
-    conduire(dt); bougerLettres(dt); prendreClients(); eclairer(dt); dessiner(dt);
+    salut = Math.max(0, salut - dt);
+    conduire(dt); suivreTrace(); bougerLettres(dt); prendreClients(); eclairer(dt); dessiner(dt);
     boucle = requestAnimationFrame(image);
   }
   // Une seule boucle à la fois, même si Échap est appuyée deux fois de suite

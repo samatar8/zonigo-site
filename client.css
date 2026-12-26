@@ -9,22 +9,35 @@ body { color:#EEF1FB; font-family:Jakarta, system-ui, -apple-system, sans-serif;
 main { position:fixed; inset:0 0 auto 0; padding:max(1.1rem, env(safe-area-inset-top)) 1.25rem 1.1rem; pointer-events:none; }
 
 /* Le chauffeur, en haut : son initiale, son nom, son véhicule. Un appui ouvre sa fiche. */
-.marque { pointer-events:auto; background:none; border:0; padding:0; width:auto; max-width:100%; min-height:44px; font:inherit; text-align:left; cursor:pointer; display:flex; align-items:center; gap:.6rem; margin:0 0 .9rem; font-size:1.15rem; color:#EEF1FB; }
+.marque { pointer-events:auto; background:none; border:0; padding:0; width:auto; min-width:0; max-width:100%; min-height:44px; font:inherit; text-align:left; cursor:pointer; display:flex; align-items:center; gap:.6rem; margin:0 0 .9rem; font-size:1.15rem; color:#EEF1FB; }
 .sceau { flex:none; width:2.6rem; height:2.6rem; line-height:2.6rem; text-align:center; border-radius:50%; background:#FFC454; color:#0A0F1E; font-size:1.35rem; }
 .nom { min-width:0; line-height:1.15; overflow:hidden; }
-.nom span, .nom small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.nom small { font-size:.8rem; color:#B9C3EA; }
-.marque .plus { flex:none; margin-left:.3rem; font-size:.72rem; color:#FFC454; border:1.5px solid #FFC454; border-radius:99px; padding:.2rem .55rem; white-space:nowrap; }
+.nom span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* La ligne sous le nom n'est plus coupée (K8) : elle passe sur deux lignes si la voiture a un long nom. */
+.nom small { display:block; white-space:pre-line; font-size:.9rem; line-height:1.25; color:#B9C3EA; overflow-wrap:anywhere; }
+/* La photo ou le logo du chauffeur, à la place de son initiale. */
+.sceau.photo { overflow:hidden; background:#1B2550; }
+.marque .sceau.photo { width:3.2rem; height:3.2rem; }
+.sceau.photo img { display:block; width:100%; height:100%; object-fit:cover; }
+.marque .plus { flex:none; margin-left:.3rem; font-size:.9rem; color:#0A0F1E; background:#FFC454; border-radius:99px; padding:.4rem .8rem; white-space:nowrap; }
+/* Le chauffeur à gauche, le bouton jour ou nuit à droite. */
+.haut { display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; }
+button.mode { pointer-events:auto; flex:none; margin-left:auto; width:44px; min-height:44px; padding:0; border-radius:50%; border:1.5px solid #6474AD; background:rgba(10,15,30,.7); display:grid; place-items:center; }
+button.mode svg { width:22px; height:22px; fill:none; stroke:#FFC454; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+/* De nuit, on propose le soleil ; de jour, la lune. */
+button.mode .lune { display:none; }
+html.jour button.mode .soleil { display:none; }
+html.jour button.mode .lune { display:block; }
 /* « Son parcours » (K5) : les étapes s'allument l'une après l'autre, au rythme de la voiture. */
 .etapes { display:grid; gap:.55rem; margin:.7rem 0 0; }
 .etape { display:flex; align-items:baseline; gap:.7rem; color:#B9C3EA; font-size:.92rem; opacity:0; transform:translateY(8px); animation:etape .5s ease-out forwards; animation-delay:calc(var(--i) * .9s + .3s); }
 .etape b { font-size:1.55rem; color:#FFC454; min-width:5.6rem; white-space:nowrap; }
 @keyframes etape { to { opacity:1; transform:none; } }
-.declare { margin:.7rem 0 0; padding-top:.6rem; border-top:1px solid #2B3766; font-size:.78rem; color:#B9C3EA; line-height:1.4; }
+.declare { margin:.7rem 0 0; padding-top:.6rem; border-top:1px solid #2B3766; font-size:.88rem; color:#B9C3EA; line-height:1.4; }
 .puces.badges span { background:none; color:#FFC454; border:1.5px solid #FFC454; }
 /* La voiture à reconnaître, une fois la réservation finalisée. */
 .voiture { margin:.7rem 0 0; border:1.5px solid #46558F; border-radius:14px; padding:.5rem .8rem; }
-.voiture small { display:block; color:#B9C3EA; font-size:.75rem; }
+.voiture small { display:block; color:#B9C3EA; font-size:.88rem; }
 .voiture .immat { display:inline-block; margin-left:.5rem; border:1.5px solid #EEF1FB; border-radius:6px; padding:0 .45rem; font-size:.85rem; letter-spacing:.06em; }
 /* Le cadeau de bienvenue : une boîte dessinée, dont le couvercle saute une fois. */
 .cadeau { position:relative; width:64px; height:58px; margin:.2rem auto .6rem; }
@@ -59,11 +72,11 @@ body.allumee main::before { opacity:1; }
 #fiche:not(.ouverte) { pointer-events:none; }
 #fiche.ouverte { transform:none; visibility:visible; transition:transform .4s cubic-bezier(.2,.9,.3,1.1); }
 #fiche h2 { margin:0; font-size:1.3rem; line-height:1.2; text-wrap:balance; overflow-wrap:anywhere; }
-#fiche p { margin:.4rem 0 0; font-size:.95rem; line-height:1.35; color:#B9C3EA; }
+#fiche p { margin:.4rem 0 0; font-size:1rem; line-height:1.35; color:#B9C3EA; }
 .choix { display:flex; flex-direction:column; gap:.55rem; margin-top:.9rem; }
 .choix.deux { display:grid; grid-template-columns:1fr 1fr; }
 .choix.deux button { padding:0 .4rem; font-size:.95rem; }
-button, input, a.bouton { font:inherit; font-size:1rem; min-height:3.1rem; width:100%; border-radius:1.1rem; padding:0 1rem; color:#EEF1FB; background:transparent; border:1.5px solid #6474AD; }
+button, input, a.bouton { font:inherit; font-size:1.05rem; min-height:3.1rem; width:100%; border-radius:1.1rem; padding:0 1rem; color:#EEF1FB; background:transparent; border:1.5px solid #6474AD; }
 a.bouton { display:flex; align-items:center; justify-content:center; text-decoration:none; }
 button.fort, a.bouton.fort { background:#FFC454; border-color:#FFC454; color:#0A0F1E; }
 button.lien { border:0; min-height:2.75rem; color:#B9C3EA; text-decoration:underline; text-underline-offset:3px; }
@@ -75,41 +88,38 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid #
 .puces span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .puces.info span { background:#1B2550; color:#DCE3FB; }
 form input + input { margin-top:.55rem; }
-#fiche p.fin { font-size:.82rem; }
+#fiche p.fin { font-size:.9rem; }
 /* Réservation d'un trajet : tout sur une feuille. Chaque ligne porte son nom en petit, au-dessus de ce qu'on écrit. */
-#fiche h2.discret { font-size:.85rem; color:#B9C3EA; }
+#fiche h2.discret { font-size:1rem; color:#B9C3EA; }
 .entete { display:flex; align-items:center; justify-content:space-between; margin:-.45rem 0 -.35rem; }
-.entete button.lien { width:auto; min-width:44px; min-height:44px; padding:0 .2rem; font-size:.85rem; }
+.entete button.lien { width:auto; min-width:44px; min-height:44px; padding:0 .2rem; font-size:.95rem; }
 /* Clavier ouvert : on ne garde que les lignes et le bouton, collés au clavier, pour laisser voir la ville. */
 .clavier #fiche { bottom:calc(8px + var(--clavier, 0px)); padding:.7rem; }
 .clavier .entete, .clavier #fiche form.trajet p.fin { display:none; }
 .clavier form.trajet { margin-top:0; }
-form.trajet { display:flex; flex-direction:column; gap:.4rem; margin-top:.3rem; }
+form.trajet { display:flex; flex-direction:column; gap:.35rem; margin-top:.2rem; }
 form.trajet button.fort { margin-top:.2rem; }
 .ligne { display:block; border:1.5px solid #6474AD; border-radius:.9rem; padding:.3rem .85rem 0; transition:border-color .2s, box-shadow .3s; }
-.ligne small { display:block; font-size:.75rem; color:#B9C3EA; }
-.ligne input { margin:0; border:0; border-radius:0; padding:0; min-height:1.75rem; width:100%; background:none; }
+.ligne small { display:block; font-size:.9rem; color:#B9C3EA; }
+.ligne input { margin:0; border:0; border-radius:0; padding:0; font-size:1.15rem; min-height:1.8rem; width:100%; background:none; }
 .ligne input:focus-visible { outline:none; }
 .ligne:focus-within { border-color:#FFC454; box-shadow:0 0 0 3px rgba(255,196,84,.25); }
 .ligne.ok small::after { content:" ✓"; color:#FFC454; }
-.paire { display:grid; grid-template-columns:1fr 1.25fr; gap:.45rem; }
-#fiche form.trajet p.fin { margin:0; text-align:center; font-size:.75rem; }
+.paire { display:grid; grid-template-columns:1fr 1fr; gap:.45rem; }
+#fiche form.trajet p.fin { margin:0; text-align:center; font-size:.88rem; }
 /* Réservation (K4) : les adresses proposées sous la ligne, le prix, et la barre de suivi. */
 .lieux { display:grid; gap:.25rem; margin-top:.3rem; }
 .lieux:empty { display:none; }
 .lieux button { min-height:44px; padding:.3rem .85rem; border-radius:.8rem; border-color:#33407A; background:#131B3D; text-align:left; display:grid; }
-.lieux button b { font-weight:600; font-size:.92rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.lieux button span { font-size:.75rem; color:#B9C3EA; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lieux button b { font-weight:600; font-size:1.05rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lieux button span { font-size:.88rem; color:#B9C3EA; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .prix { display:flex; align-items:center; gap:.8rem; border:1.5px solid #FFC454; border-radius:.9rem; padding:.35rem .85rem; background:rgba(255,196,84,.08); }
 .prix[hidden] { display:none; }
 .prix b { font-size:1.9rem; font-weight:800; color:#FFC454; white-space:nowrap; }
-.prix strong { display:block; font-size:.85rem; }
-.prix span { font-size:.78rem; color:#DCE3FB; }
+.prix strong { display:block; font-size:1rem; }
+.prix span { font-size:.9rem; color:#DCE3FB; }
 .ligne input[type="datetime-local"] { color-scheme:dark; min-width:0; }
-.barre { display:grid; grid-template-columns:repeat(3, 1fr); gap:.4rem; }
-.barre i { height:4px; border-radius:2px; background:#33407A; }
-.barre i.plein { background:#FFC454; }
-#fiche p.resume { color:#DCE3FB; font-size:.9rem; }
+#fiche p.resume { color:#DCE3FB; font-size:1rem; }
 .clavier .prix strong { display:none; }
 #fiche p.alerte { color:#FFC454; min-height:0; }
 #fiche p.alerte:empty { display:none; }
@@ -151,3 +161,81 @@ ol.pas b { color:#EEF1FB; }
   #fiche { position:static !important; transform:none !important; border:0 !important; background:#fff !important; max-height:none !important; overflow:visible !important; padding:0 !important; }
   #bon { position:absolute; left:0; top:0; width:100%; border-radius:0; }
 }
+
+/* ---------- Page plus engageante (K8, 26/12/2026) ---------- */
+
+/* Lu par les lecteurs d'écran seulement (le prix entier, pendant que le montant monte à l'écran). */
+.vu { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+/* La poignée : elle remplace les boutons « Fermer ». On la touche, on glisse la feuille, ou on touche la ville. */
+button.poignee { position:relative; z-index:1; display:block; width:100%; min-height:44px; margin:-1.1rem 0 -.9rem; padding:0; border:0; border-radius:1.4rem 1.4rem 0 0; background:none; }
+button.poignee::before { content:''; display:block; width:44px; height:5px; margin:0 auto; border-radius:3px; background:#6474AD; }
+button.poignee:focus-visible { outline-offset:-6px; }
+#fiche.papier button.poignee { margin-bottom:-.5rem; }
+
+/* Le mot d'accueil du chauffeur : c'est lui qui parle, entre guillemets, et c'est signé. */
+.mot { margin:0 0 .2rem; border:1.5px solid #FFC454; border-radius:1rem; padding:.7rem .9rem; }
+.mot blockquote { margin:0; font-size:1.02rem; line-height:1.35; color:#EEF1FB; overflow-wrap:anywhere; -webkit-user-select:text; user-select:text; }
+.mot figcaption { margin-top:.3rem; font-size:.88rem; color:#B9C3EA; }
+.mot + .choix { margin-top:.7rem; }
+
+/* Les deux bouts du trajet, nommés dans la ville pendant que le prix arrive. */
+.repere { position:fixed; transform:translate(-50%,-50%) scale(.7); opacity:0; transition:transform .35s cubic-bezier(.2,.9,.3,1.4), opacity .25s; pointer-events:none; max-width:44vw; padding:.15rem .6rem; border-radius:99px; background:rgba(10,15,30,.86); color:#EEF1FB; font-size:.8rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.repere.la { transform:translate(-50%,-50%); opacity:1; }
+#repereB { color:#FFC454; }
+
+/* « 3e trajet avec Sam » : une pastille pleine par trajet finalisé, les suivantes en pointillés. */
+.trajets { margin:.7rem 0 0; border:1.5px solid #46558F; border-radius:14px; padding:.5rem .8rem .65rem; }
+.trajets small { display:block; color:#DCE3FB; font-size:.85rem; }
+.pastilles { display:flex; gap:.5rem; margin-top:.45rem; }
+.pastilles i { width:2.1rem; height:2.1rem; line-height:calc(2.1rem - 3px); text-align:center; font-style:normal; font-size:.85rem; border-radius:50%; border:1.5px dashed #6474AD; color:#B9C3EA; }
+.pastilles i.plein { border:1.5px solid #FFC454; background:#FFC454; color:#0A0F1E; }
+/* Le suivi d'une réservation : la feuille s'arrête sous le titre (--sous, posé par client.js), le reste défile. */
+#fiche.sous { max-height:max(11rem, calc(100% - var(--sous, 0px) - 20px - var(--clavier, 0px))); }
+/* Les liens discrets directement dans la feuille (pas dans un groupe de boutons). */
+#fiche > button.lien { margin-top:.3rem; }
+
+@media (prefers-reduced-motion: reduce) { .repere { transition:none; } }
+
+/* ---------- Mode jour (réglage du téléphone ou bouton de la page) : mêmes formes, couleurs claires ---------- */
+html.jour { color-scheme:light; }
+html.jour, html.jour body { background:#EEF1FB; }
+html.jour body { color:#0A0F1E; }
+html.jour .marque { color:#0A0F1E; }
+html.jour .nom small, html.jour #guide, html.jour #pied, html.jour #pied a { color:#3F4A75; }
+html.jour h1 .jaune, html.jour .etape b, html.jour .puces.badges span, html.jour #etiquette, html.jour #repereB, html.jour #fiche p.alerte, html.jour .prix b, html.jour button.lien:hover { color:#8A5200; }
+html.jour .puces.badges span { border-color:#8A5200; }
+html.jour button.mode { background:rgba(255,255,255,.92); border-color:#7C88B8; }
+html.jour button.mode svg { stroke:#8A5200; }
+html.jour main::before { background:linear-gradient(rgba(238,241,251,.9), rgba(238,241,251,.78) 68%, rgba(238,241,251,0)); }
+html.jour #fiche { background:rgba(255,255,255,.96); border-color:#AEB9DE; }
+html.jour #fiche h2, html.jour dl.recap dd, html.jour ol.pas b, html.jour .mot blockquote { color:#0A0F1E; }
+html.jour #fiche p, html.jour #fiche h2.discret, html.jour .etape, html.jour .declare, html.jour dl.recap dt, html.jour ol.pas, html.jour .ligne small, html.jour .voiture small, html.jour .mot figcaption, html.jour .lieux button span, html.jour button.lien { color:#3F4A75; }
+html.jour #fiche p.resume, html.jour .prix span, html.jour .trajets small { color:#1B2550; }
+html.jour button, html.jour input, html.jour a.bouton { color:#0A0F1E; border-color:#7C88B8; }
+html.jour button.fort, html.jour a.bouton.fort { border-color:#FFC454; }
+html.jour button.lien, html.jour button.poignee { border:0; }
+html.jour button.poignee::before { background:#6F7BAC; }
+html.jour input::placeholder { color:#5A668F; }
+html.jour .ligne input[type="datetime-local"] { color-scheme:light; }
+html.jour .ligne { border-color:#7C88B8; }
+html.jour .ligne:focus-within { border-color:#B36B00; box-shadow:0 0 0 3px rgba(214,134,10,.25); }
+html.jour .ligne.ok small::after { color:#8A5200; }
+html.jour .lieux button { background:#F1F4FC; border-color:#C3CEEC; }
+html.jour .prix, html.jour .mot { border-color:#D08A12; }
+html.jour .prix { background:rgba(255,196,84,.2); }
+html.jour .puces.info span { background:#E1E7FA; color:#1B2550; }
+html.jour .declare { border-top-color:#C3CEEC; }
+html.jour .voiture, html.jour .trajets { border-color:#AEB9DE; }
+html.jour .voiture .immat { border-color:#0A0F1E; }
+html.jour .pastilles i { border-color:#7C88B8; color:#3F4A75; }
+html.jour .pastilles i.plein { border-color:#FFC454; color:#0A0F1E; }
+html.jour .plaque { background:rgba(255,255,255,.94); border-color:#7C88B8; color:#0A0F1E; }
+html.jour .plaque::before { color:#2557D6; }
+html.jour .plaque.choisi { background:#FFC454; border-color:#FFC454; }
+html.jour .plaque.choisi::before { color:#0A0F1E; }
+html.jour .plaque.vise { border-color:#B36B00; }
+html.jour #etiquette, html.jour .repere { background:rgba(255,255,255,.94); }
+html.jour .repere { color:#0A0F1E; }
+html.jour .sceau.photo { background:#E1E7FA; }
+html.jour button:focus-visible, html.jour input:focus-visible, html.jour a:focus-visible { outline-color:#8A5200; }

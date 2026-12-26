@@ -685,15 +685,35 @@ async function pagePagesClients() {
     dire(cacher ? `La page de ${p.pseudo} est cachée.` : `La page de ${p.pseudo} est de nouveau visible.`);
     await ouvrir('pages');
   };
+  // Photo et mot d'accueil (K8) : c'est public sur la page du chauffeur, donc relisible ici, et retirable
+  // si le contenu est déplacé (bo_accueil_client, inscrit au journal). Tout couper : réglage `accueil_page_client_actif`.
+  const voirPhoto = async (p, ici) => {
+    const image = await faire('bo_photo_client', { p_chauffeur: p.chauffeur_id });
+    if (typeof image !== 'string' || !image.startsWith('/9j/') || !/^[A-Za-z0-9+/=]+$/.test(image)) { dire('Cette photo n’a pas pu être lue.'); return; }
+    // L'image prend la place du bouton, dans la ligne du chauffeur.
+    ici.replaceWith(el('img', { src: `data:image/jpeg;base64,${image}`, alt: `Photo de la page de ${p.pseudo}`, width: '96', height: '96' }));
+  };
+  const retirerAccueil = async (p) => {
+    if (!(await demander(`Retirer la photo et le mot d’accueil de ${p.pseudo} ?`, 'Sa page reste en ligne, avec la première lettre de son nom. Il pourra en remettre.', 'Retirer'))) return;
+    await faire('bo_accueil_client', { p_chauffeur: p.chauffeur_id });
+    dire(`La photo et le mot d’accueil de ${p.pseudo} sont retirés.`);
+    await ouvrir('pages');
+  };
   return [
     el('p', { class: 'doux' }, 'Les fiches que les chauffeurs montrent à leurs clients. Tu vois le nombre d’avis et de réservations, et si le chauffeur a réglé son propre tarif, pas leur contenu : seul le chauffeur les lit.'),
-    tableau(['Chauffeur', 'Véhicule', 'Avis', 'Réservations', 'État', ''], pages.map((p) => [
+    tableau(['Chauffeur', 'Véhicule', 'Photo et mot d’accueil', 'Avis', 'Réservations', 'État', ''], pages.map((p) => [
       nomme(p.pseudo, `@${p.identifiant}, affiché « ${p.nom} »`, `Créée le ${jour(p.cree_le.slice(0, 10))}`),
       nomme(p.vehicule, [CATEGORIES_PAGE[p.categorie] ?? p.categorie, ENERGIES_PAGE[p.energie] ?? ''].filter(Boolean).join(' ')),
+      p.accueil || p.photo
+        ? nomme(p.accueil ? `« ${p.accueil} »` : 'Pas de mot', p.photo ? 'Avec une photo' : 'Sans photo')
+        : 'Aucun',
       `${p.avis} reçu${p.avis > 1 ? 's' : ''}`,
       nomme(`${p.demandes ?? 0} reçue${p.demandes > 1 ? 's' : ''}`, p.tarif_regle ? 'Tarif réglé par le chauffeur' : 'Tarif : préréglage'),
       p.masquee ? etiquette('Cachée', 'erreur') : p.publiee ? etiquette('En ligne', 'ok') : etiquette('Retirée par le chauffeur'),
-      actions(bouton(p.masquee ? 'Remontrer' : 'Cacher', () => basculer(p).catch((e) => dire(e.message)), p.masquee ? '' : 'danger')),
+      actions(
+        p.photo ? bouton('Voir la photo', (b) => voirPhoto(p, b)) : null,
+        p.accueil || p.photo ? bouton('Retirer photo et mot', () => retirerAccueil(p).catch((e) => dire(e.message)), 'danger') : null,
+        bouton(p.masquee ? 'Remontrer' : 'Cacher', () => basculer(p).catch((e) => dire(e.message)), p.masquee ? '' : 'danger')),
     ]), 'Aucun chauffeur n’a encore créé sa page.'),
   ];
 }
