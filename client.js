@@ -101,10 +101,54 @@
   }
   const bouton = (texte, onclick, classe) => el('button', { type: 'button', class: classe, onclick }, texte);
 
+  // ---------- Le signe de chargement (demande de Sam, 26/12) ----------
+  // Dès qu'une réponse du serveur tarde (adresses, prix, envoi, suivi, avis, bon), une petite boucle le
+  // dit, juste au-dessus de la feuille. Sans réseau, elle laisse la place à une phrase claire, qui s'en va
+  // toute seule quand le réseau revient : le client ne croit plus à une panne de la page.
+  const charge = $('charge'), chargeMot = $('chargeMot');
+  let attentes = 0, minuterieCharge = 0, minuterieLente = 0, coupe = false;
+  function montrerCharge(mot, sansBoucle) {
+    chargeMot.textContent = mot;
+    charge.classList.toggle('coupe', !!sansBoucle);
+    // Juste au-dessus de la feuille, ou en bas de l'écran quand elle est fermée.
+    const haut = fiche.classList.contains('ouverte') ? fiche.getBoundingClientRect().top : innerHeight - 40;
+    charge.style.setProperty('top', Math.max(70, Math.round(haut) - 46) + 'px');
+    charge.hidden = false;
+  }
+  let minuterieCoupe = 0;
+  function cacherCharge() {
+    clearTimeout(minuterieCoupe);
+    if (!coupe) { charge.hidden = true; return; }
+    // Téléphone hors ligne : la phrase reste jusqu'au retour du réseau. Sinon c'est le serveur qui n'a
+    // pas répondu : elle le dit, puis s'efface toute seule.
+    const horsLigne = navigator.onLine === false;
+    montrerCharge(horsLigne ? 'Pas de réseau. Vérifiez votre connexion.' : 'Pas de réponse. Vérifiez votre connexion.', true);
+    if (!horsLigne) minuterieCoupe = setTimeout(() => { coupe = false; if (attentes <= 0) charge.hidden = true; }, 6000);
+  }
+  /** Un appel part : la boucle n'apparaît que s'il dure plus d'un tiers de seconde. */
+  function attendre() {
+    // Un nouvel essai alors que le téléphone a du réseau : la boucle reprend sa place.
+    if (coupe && navigator.onLine !== false) { coupe = false; clearTimeout(minuterieCoupe); charge.hidden = true; }
+    if (attentes++ > 0) return;
+    minuterieCharge = setTimeout(() => { if (!coupe) montrerCharge('Chargement…'); }, 350);
+    minuterieLente = setTimeout(() => { if (!coupe) montrerCharge('Connexion lente, un instant…'); }, 5000);
+  }
+  /** Un appel est fini. `reseau` : vrai s'il a eu une réponse, faux si le réseau n'a pas répondu. */
+  function finAttente(reseau) {
+    if (reseau) coupe = false; else coupe = true;
+    if (--attentes > 0) { if (!reseau) cacherCharge(); else if (!charge.hidden && charge.classList.contains('coupe')) montrerCharge('Chargement…'); return; }
+    if (attentes <= 0) { attentes = 0; clearTimeout(minuterieCharge); clearTimeout(minuterieLente); }
+    cacherCharge();
+  }
+  addEventListener('offline', () => { coupe = true; cacherCharge(); });
+  addEventListener('online', () => { coupe = false; if (attentes > 0) montrerCharge('Chargement…'); else cacherCharge(); });
+
   /** Appelle une fonction du serveur. Abandonne après 12 secondes. */
   async function appeler(nom, corps) {
     const controle = new AbortController();
     const minuterie = setTimeout(() => controle.abort(), 12000);
+    let repondu = false;
+    attendre();
     try {
       const r = await fetch(`${BASE}/rest/v1/rpc/${nom}`, {
         method: 'POST',
@@ -112,6 +156,7 @@
         body: JSON.stringify(corps),
         signal: controle.signal,
       });
+      repondu = true;
       if (!r.ok) {
         // Un refus expliqué par le serveur (« Indiquez votre prénom. ») est écrit pour le client : on le garde.
         const refus = await r.json().catch(() => null);
@@ -121,7 +166,7 @@
       }
       return r.status === 204 ? null : await r.json();
     } finally {
-      clearTimeout(minuterie);
+      clearTimeout(minuterie); finAttente(repondu);
     }
   }
 
@@ -144,7 +189,7 @@
   /** « 26 décembre 2026 » à partir de « 2026-12-26 ». */
   const jourEnClair = (iso) => { const d = new Date(iso + 'T12:00:00'); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); };
 
-  // Le cadeau de bienvenue (K5) : débloqué à la fin de l'avis ou par le jeu « Allumez Paris » (Sam, 26/12),
+  // Le cadeau de bienvenue (K5) : débloqué à la fin de l'avis ou par l'un des trois jeux (Sam, 26/12),
   // si le chauffeur en offre un. Un seul cadeau, quel que soit le chemin. Le téléphone
   // s'en souvient jusqu'à la première réservation ; c'est le serveur qui l'applique, une fois par numéro.
   const CLE_CADEAU = 'zonigo.cadeau.' + code;
@@ -541,7 +586,7 @@
           lesBons().length ? bouton('Mon dernier bon de commande', () => void voirBon(lesBons().at(-1), menu)) : null,
           bouton('Donner un avis', () => { oterAppat(); fermerFiche(); V().eteindre(); plaques.forEach((b, i) => { b.classList.remove('choisi'); b.setAttribute('aria-pressed', 'false'); dedans[i] = false; }); manque = null; accueillir(); }, chauffeur.reservation ? undefined : 'fort')));
       etat = 'menu';
-      // Le cadeau à gagner se pose dans la ville, entre le titre et la feuille (voir « Allumez Paris »).
+      // Le cadeau à gagner se pose dans la ville, entre le titre et la feuille (voir « Les trois jeux »).
       setTimeout(() => { if (etat === 'menu') poserAppat(); }, 450);
     }, 500);
   }
@@ -666,6 +711,8 @@
   async function servir(action, corps) {
     const controle = new AbortController();
     const minuterie = setTimeout(() => controle.abort(), 12000);
+    let repondu = false;
+    attendre();
     try {
       const r = await fetch(`${BASE}/functions/v1/reservation`, {
         method: 'POST',
@@ -673,6 +720,7 @@
         body: JSON.stringify({ action, code, ...corps }),
         signal: controle.signal,
       });
+      repondu = true;
       const recu = await r.json().catch(() => null);
       if (!r.ok) {
         const erreur = new Error(`Serveur : ${r.status}`);
@@ -682,7 +730,7 @@
       }
       return recu;
     } finally {
-      clearTimeout(minuterie);
+      clearTimeout(minuterie); finAttente(repondu);
     }
   }
 
@@ -1144,99 +1192,116 @@
     void suivreReservation();
   }
 
-  // ---------- Le jeu « Allumez Paris » (demande de Sam, 26/12 : un petit jeu d'arcade) ----------
-  // Chaque rue où passe la voiture s'allume et reste allumée. Un chrono, un pourcentage, un record gardé
-  // sur le téléphone. Deux usages : pendant que le chauffeur finalise une réservation (pour le score), et
-  // depuis l'accueil pour débloquer le cadeau de bienvenue. Là, tout le monde gagne, et le pourcentage du
-  // cadeau est dit avant : ni hasard ni lot variable. C'est ville-client.js qui allume et qui compte.
-  const CLE_RECORD = 'zonigo.jeu.record';
-  const lireRecord = () => { try { const n = Number(localStorage.getItem(CLE_RECORD)); return Number.isInteger(n) && n > 0 && n <= 100 ? n : 0; } catch { return 0; } };
-  const hud = $('jeu'), jeuRues = $('jeuRues'), jeuTemps = $('jeuTemps'), jeuRecord = $('jeuRecord'), jeuJauge = $('jeuJauge'), jeuBouton = $('jeuBouton'), jeuSans = $('jeuSans');
-  const DUREE_LIBRE = 30, DUREE_CADEAU = 20;
-  // La partie en cours : { cadeau, duree, debut (0 tant que le client n'a pas touché la ville), finie }.
+  // ---------- Les trois jeux (choix de Sam, 26/12 : « Chauffeur express », « Dernier client », « Créneau parfait ») ----------
+  // Le client choisit son jeu : depuis l'accueil pour débloquer le cadeau de bienvenue (tout le monde
+  // gagne, et le pourcentage est dit avant : ni hasard ni lot variable), ou pendant que le chauffeur
+  // finalise sa réservation. Les jeux se dessinent dans jeux-client.js, sur leur propre toile posée sur la
+  // ville. Le record de chaque jeu reste sur le téléphone : aucun appel au serveur ne parle du jeu.
+  const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
+  const JEUX = {
+    express: { nom: 'Chauffeur express', suite: 'Évitez les travaux.', court: 'Changez de voie, prenez les clients.', regle: 'Glissez pour changer de voie. Prenez les clients, évitez les travaux.', mot: 'Clients', milieu: 'Temps', bilan: (n) => `${pluriel(n, 'client pris', 'clients pris')} en charge.` },
+    dernier: { nom: 'Dernier client', suite: 'Prenez-les tous.', court: 'Touchez les clients avant qu’ils partent.', regle: 'Touchez un client : la voiture y fonce. Ils ne restent pas longtemps.', mot: 'Clients', milieu: 'Temps', bilan: (n) => `${pluriel(n, 'client pris', 'clients pris')} en charge.` },
+    creneau: { nom: 'Créneau parfait', suite: 'Un seul doigt.', court: 'Touchez au bon moment pour vous garer.', regle: 'Touchez quand le curseur est dans le vert. Trois ratés, et c’est fini.', mot: 'Garés', milieu: 'Essais', bilan: (n) => `${pluriel(n, 'créneau réussi', 'créneaux réussis')}.` },
+  };
+  const cleRecord = (cle) => `zonigo.jeu.record.${cle}`;
+  const lireRecord = (cle) => { try { const n = Number(localStorage.getItem(cleRecord(cle))); return Number.isInteger(n) && n > 0 && n < 1000 ? n : 0; } catch { return 0; } };
+  const hud = $('jeu'), toileJeux = $('jeux'), jeuMot = $('jeuMot'), jeuScore = $('jeuScore'), jeuMilieuMot = $('jeuMilieuMot'), jeuMilieu = $('jeuMilieu'), jeuRecord = $('jeuRecord'), jeuBouton = $('jeuBouton');
+  // La partie en cours : { cle, cadeau, retour (où revenir ensuite), moteur, finie }.
   let partie = null;
+  // Le client joue pendant que son chauffeur finalise : la réservation reste relue toutes les 20 secondes.
+  // Dès que son statut change (finalisée, prix proposé…), le jeu s'arrête et la réservation revient.
+  let jeuDepuisSuivi = false;
+  setInterval(async () => {
+    if (etat !== 'jeu' || !jeuDepuisSuivi || document.hidden) return;
+    const suivi = lireSuivi();
+    if (!suivi) return;
+    try {
+      const r = await appeler('suivre_reservation', { p_jeton: suivi.jeton });
+      if (etat !== 'jeu' || !jeuDepuisSuivi || !r || r.statut === statutVu) return;
+      arreterJeu(); fermerFiche(); void suivreReservation();
+    } catch { /* on réessaiera dans 20 secondes */ }
+  }, 20000);
   const minutes = (s) => `0:${String(Math.max(0, Math.ceil(s))).padStart(2, '0')}`;
-  /** Jusqu'où la ville se joue : le haut de la feuille si elle est ouverte, sinon tout l'écran. */
-  const basDuJeu = () => (fiche.classList.contains('ouverte') ? Math.max(120, fiche.getBoundingClientRect().top) : innerHeight);
-  function afficherJeu() {
-    if (!partie) return;
-    const part = partie.finie ? partie.score : Math.round(V().part() * 100);
-    const reste = partie.debut ? partie.duree - (performance.now() - partie.debut) / 1000 : partie.duree;
-    jeuRues.textContent = `${part} %`;
-    jeuTemps.textContent = partie.finie ? '0:00' : minutes(reste);
-    jeuJauge.style.setProperty('width', `${part}%`);
-    const record = lireRecord();
-    jeuRecord.textContent = record ? `${record} %` : '—';
-    if (!partie.finie && partie.debut && (reste <= 0 || part >= 100)) finirJeu(part);
+  /** La toile des jeux commence sous le titre et le compteur, et va jusqu'en bas de l'écran. */
+  const placerJeux = () => toileJeux.style.setProperty('--haut', Math.round(document.querySelector('main').getBoundingClientRect().bottom) + 'px');
+  /** Le client choisit l'un des trois jeux. `cadeau` : la partie débloque le cadeau. `retour` : où revenir ensuite. */
+  function choisirJeu(cadeau, retour = menu) {
+    arreterJeu(); oterAppat(); clearTimeout(veille);
+    jeuDepuisSuivi = retour !== menu;
+    etat = 'jeu'; fermerFiche();
+    V().titre(cadeau ? 'Jouez,' : 'À vous de jouer.', cadeau ? `gagnez −${chauffeur.cadeau} %.` : 'Trois jeux, au choix.');
+    guide.textContent = '';
+    setTimeout(() => {
+      if (etat !== 'jeu' || partie) return;
+      ouvrirFiche(el('h2', {}, 'Choisissez votre jeu'),
+        cadeau ? el('p', {}, `Une partie, et vos ${chauffeur.cadeau} % sont débloqués, quel que soit le score.`) : null,
+        el('div', { class: 'jeux' }, Object.entries(JEUX).map(([cle, j]) => el('button', { type: 'button', class: 'jeu', onclick: () => lancerJeu(cle, cadeau, retour) }, el('b', {}, j.nom), el('span', {}, j.court)))),
+        // Pour qui ne peut pas jouer (lecteur d'écran, clavier seul) : le cadeau s'obtient aussi sans partie.
+        cadeau ? bouton('Débloquer mon cadeau sans jouer', () => gagnerCadeau(null), 'lien') : null);
+      fermable(() => setTimeout(retour, 350), false);
+      etat = 'jeu';
+    }, 350);
   }
-  /** Montre le jeu, prêt à partir : le chrono démarre au premier geste du client. */
-  function ouvrirJeu(cadeau) {
-    partie = { cadeau, duree: cadeau ? DUREE_CADEAU : DUREE_LIBRE, debut: 0, finie: false, score: 0 };
-    V().jeu(null);
+  /** La partie commence : le titre dit le jeu, la phrase dit le geste, et le chrono part au premier toucher. */
+  function lancerJeu(cle, cadeau, retour) {
+    const j = JEUX[cle];
+    arreterJeu(); fermerFiche(); etat = 'jeu';
+    // Le fichier des jeux n'est pas arrivé (réseau) : on ne laisse personne devant un écran vide.
+    if (!window.__jeux) { if (cadeau) gagnerCadeau(null); else retour(); return; }
+    // Petit écran : le nom du jeu seul, pour laisser la hauteur à la toile ; le geste est écrit dessus.
+    const petit = innerHeight < 620;
+    V().titre(`${j.nom}.`, petit ? '' : j.suite);
+    guide.textContent = petit ? '' : j.regle;
+    // La voiture de la ville se range sous la toile du jeu : une seule voiture à l'écran.
+    V().aller(innerWidth / 2, innerHeight * 0.8);
+    jeuMot.textContent = j.mot; jeuMilieuMot.textContent = j.milieu; jeuScore.textContent = '0'; jeuMilieu.textContent = '';
+    const record = lireRecord(cle);
+    jeuRecord.textContent = record ? String(record) : '—';
     hud.hidden = false; hud.classList.remove('fini');
-    // Depuis l'accueil, le jeu se quitte à tout moment ; pendant une finalisation, la feuille reste là.
-    jeuBouton.hidden = etat !== 'jeu'; jeuBouton.textContent = 'Quitter le jeu';
-    jeuSans.hidden = !cadeau;
-    afficherJeu(); V().titre();
-  }
-  /** Pendant que le chauffeur finalise : le jeu est proposé une fois ; une relecture ne le relance pas. */
-  function proposerJeu() {
-    if (partie || calme.matches) { if (calme.matches) guide.textContent = ''; return; }
-    guide.textContent = 'En attendant, allumez Paris : chaque rue où passe la voiture s’allume.';
-    ouvrirJeu(false);
+    jeuBouton.hidden = false;
+    placerJeux(); toileJeux.hidden = false;
+    const moteur = window.__jeux.lancer(cle, toileJeux, {
+      jour: document.documentElement.classList.contains('jour'),
+      suivre: ({ score, milieu }) => { jeuScore.textContent = String(score); jeuMilieu.textContent = cle === 'creneau' ? String(milieu) : minutes(milieu); },
+      finir: finirJeu,
+    });
+    partie = { cle, cadeau, retour, moteur, finie: false };
   }
   function arreterJeu() {
-    if (V()) V().jeu(null);
+    toileJeux.hidden = true;
     if (!partie) return;
+    partie.moteur.arreter();
     partie = null; hud.hidden = true;
     if (V()) V().titre();
   }
   function finirJeu(score) {
-    partie.finie = true; partie.score = score;
-    V().jeu(false);   // le compte s'arrête, la ville reste allumée
+    if (!partie || partie.finie) return;
+    partie.finie = true;
+    const { cle, cadeau, retour } = partie;
     hud.classList.add('fini');
-    V().saluer();
-    if (partie.cadeau) { gagnerCadeau(score); return; }
-    const nouveau = score > lireRecord();
-    if (nouveau) { try { localStorage.setItem(CLE_RECORD, String(score)); } catch { /* navigation privée */ } }
-    guide.textContent = `Paris allumé à ${score} %.${nouveau ? ' Nouveau record.' : ''}`;
-    afficherJeu();
-    if (etat === 'jeu') {
-      // Partie rejouée depuis l'accueil : une feuille propose la suite.
-      jeuBouton.hidden = true;
-      setTimeout(() => {
-        if (etat !== 'jeu') return;
-        ouvrirFiche(el('h2', {}, nouveau ? 'Nouveau record' : `Paris allumé à ${score} %`), choix(boutonTrajet(), bouton('Rejouer', rejouer)));
-        fermable(() => setTimeout(menu, 350), false);
-        etat = 'jeu';
-      }, 600);
-    } else { jeuBouton.hidden = false; jeuBouton.textContent = 'Rejouer'; }
-    V().titre();
+    const nouveau = score > lireRecord(cle);
+    if (nouveau) { try { localStorage.setItem(cleRecord(cle), String(score)); } catch { /* navigation privée */ } jeuRecord.textContent = String(score); }
+    if (cadeau) { gagnerCadeau(score, cle); return; }
+    guide.textContent = `${JEUX[cle].bilan(score)}${nouveau ? ' Nouveau record.' : ''}`;
+    jeuBouton.hidden = true;
+    placerJeux();   // la phrase du bilan peut agrandir le haut de la page
+    // Une feuille propose la suite : rejouer, changer de jeu, ou revenir là d'où l'on vient.
+    setTimeout(() => {
+      if (etat !== 'jeu' || !partie || !partie.finie) return;
+      const partir = () => { arreterJeu(); setTimeout(retour, 350); };
+      ouvrirFiche(el('h2', {}, nouveau ? 'Nouveau record' : JEUX[cle].bilan(score)),
+        choix(bouton('Rejouer', () => lancerJeu(cle, false, retour), 'fort'), bouton('Changer de jeu', () => choisirJeu(false, retour)),
+          bouton(retour === menu ? 'Revenir à l’accueil' : 'Revenir à ma réservation', () => { fermerFiche(); partir(); }, 'lien')));
+      fermable(partir, false);
+      etat = 'jeu';
+    }, 600);
   }
-  /** Une partie pour le plaisir, depuis l'accueil : le cadeau est déjà gagné. */
-  function rejouer() {
-    fermerFiche(); etat = 'jeu'; V().eteindre();
-    V().titre('Allumez Paris.', 'Battez votre record.');
-    guide.textContent = 'Chaque rue où passe la voiture s’allume.';
-    ouvrirJeu(false);
-  }
-  // Premier geste dans la ville (doigt, souris ou flèches) : le chrono part.
-  const partir = () => {
-    if (!partie || partie.debut || partie.finie) return;
-    partie.debut = performance.now();
-    V().jeu(basDuJeu());
-  };
-  $('ville').addEventListener('pointerdown', partir);
-  addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow') && !(e.target instanceof HTMLInputElement)) partir(); });
-  setInterval(() => { if (partie && !partie.finie) afficherJeu(); }, 200);
+  // « Quitter le jeu » : on revient là d'où l'on vient (l'accueil, ou sa réservation).
   jeuBouton.addEventListener('click', () => {
     if (!partie) return;
-    if (etat === 'jeu') { V().eteindre(); menu(); return; }
-    guide.textContent = 'C’est reparti : chaque rue où passe la voiture s’allume.';
-    ouvrirJeu(false);
+    const { retour } = partie;
+    arreterJeu(); retour();
   });
-  // Pour qui ne peut pas jouer (lecteur d'écran, clavier seul) : le cadeau s'obtient aussi sans partie.
-  jeuSans.addEventListener('click', () => { if (partie && partie.cadeau && !partie.finie) { partie.finie = true; gagnerCadeau(null); } });
 
   // Le cadeau à gagner, posé dans la ville à l'accueil : il rebondit deux fois, la voiture lui fait un
   // appel de phares. C'est un vrai bouton (clavier, lecteur d'écran).
@@ -1261,36 +1326,33 @@
     requestAnimationFrame(() => { if (etat === 'menu' && !appat.hidden) poseAppat.classList.add('la'); });
     if (!deja && !calme.matches) setTimeout(() => { if (etat === 'menu') V().saluer(); }, 500);
   }
-  /** Le client touche le cadeau : une partie de vingt secondes, et le cadeau au bout, quel que soit le score. */
+  /** Le client touche le cadeau : il choisit un jeu, et le cadeau est au bout de la partie, quel que soit le score. */
   function jouerCadeau() {
     if (etat !== 'menu' || !cadeauAGagner()) return;
     oterAppat(); fermerFiche();
     // Moins d'animations demandées au téléphone : pas de jeu, le cadeau tout de suite.
     if (calme.matches) { gagnerCadeau(null); return; }
-    etat = 'jeu';
     V().eteindre();
-    V().titre('Allumez Paris.', `−${chauffeur.cadeau} % à la clé.`);
-    guide.textContent = `Glissez le doigt : chaque rue où passe la voiture s’allume. ${DUREE_CADEAU} secondes, et le cadeau est à vous.`;
-    ouvrirJeu(true);
+    choisirJeu(true);
   }
   appat.addEventListener('click', jouerCadeau);
   /** Le cadeau est gagné : la ville s'allume, la boîte s'ouvre, et la remise se verra dans le prix. `score` : null sans partie. */
-  function gagnerCadeau(score) {
+  function gagnerCadeau(score, cle) {
     garderCadeau(true);
-    hud.hidden = true; partie = null; V().jeu(false);
+    arreterJeu(); fermerFiche();
     etat = 'fin';
     V().toutAllumer();
     V().titre(score === null ? 'Un cadeau' : 'Bien joué.', score === null ? 'pour vous.' : `−${chauffeur.cadeau} % débloqués.`);
-    guide.textContent = score === null ? '' : `Paris allumé à ${score} %.`;
+    guide.textContent = score === null ? '' : JEUX[cle].bilan(score);
     setTimeout(() => {
       if (etat !== 'fin') return;
       ouvrirFiche(
         el('div', { class: 'cadeau', 'aria-hidden': 'true' }, el('i', {}), el('b', {})),
         el('h2', {}, 'Votre cadeau de bienvenue'),
         el('p', {}, `${chauffeur.cadeau} % sur votre premier trajet avec ${chauffeur.nom}. Il s’applique tout seul au prix.`),
-        choix(bouton(`Réserver avec −${chauffeur.cadeau} %`, () => { devis = null; V().jeu(null); fermerFiche(); setTimeout(lancerTrajet, 350); }, 'fort'),
-          calme.matches ? null : bouton('Rejouer', rejouer)));
-      fermable(() => { V().jeu(null); setTimeout(menu, 350); }, false);
+        choix(bouton(`Réserver avec −${chauffeur.cadeau} %`, () => { devis = null; fermerFiche(); setTimeout(lancerTrajet, 350); }, 'fort'),
+          calme.matches ? null : bouton('Rejouer', () => choisirJeu(false))));
+      fermable(() => setTimeout(menu, 350), false);
       etat = 'fin';
     }, 700);
   }
@@ -1392,6 +1454,9 @@
     };
     const appelerChauffeur = chauffeur.telephone ? el('a', { class: 'bouton', href: 'tel:' + chauffeur.telephone }, `Appeler ${chauffeur.nom}`) : null;
     // Refermer la feuille ramène à l'accueil, d'où « Ma réservation » la rouvre.
+    // Pendant que le chauffeur finalise ou répond : trois petits jeux, puis retour à cette réservation.
+    // Pas de jeu si le téléphone demande moins d'animations.
+    const jouerEnAttendant = () => (calme.matches ? null : choix(bouton('Jouer en attendant', () => choisirJeu(false, () => void suivreReservation()))));
     const versAccueil = () => { clearTimeout(veille); arreterJeu(); setTimeout(menu, 350); };
     // `conduire` : la feuille reste petite et la ville sert à conduire ; la toucher ne referme donc rien.
     let contenu, fermeture = versAccueil, conduire = false;
@@ -1433,6 +1498,7 @@
       conduire = true;
       contenu = [el('h2', {}, `Votre proposition : ${r.propose} €`), resume,
         el('p', {}, `La réponse de ${chauffeur.nom} arrive ici. Rien n’est réservé pour l’instant.`),
+        jouerEnAttendant(),
         autreTrajet('lien'),
         !installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { clearTimeout(veille); arreterJeu(); fermerFiche(); setTimeout(installer, 350); }, 'lien') : null];
       veille = setTimeout(() => { if (etat === 'suivi' && !document.hidden) void suivreReservation(); }, 20000);
@@ -1460,6 +1526,7 @@
       V().titre(`C’est noté${qui}.`, 'Dernière étape.');
       contenu = [el('h2', {}, 'Réservation enregistrée'), resume,
         el('p', {}, `${chauffeur.nom} finalise votre réservation. Votre confirmation arrive ici.`),
+        jouerEnAttendant(),
         autreTrajet('lien'),
         !installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { clearTimeout(veille); arreterJeu(); fermerFiche(); setTimeout(installer, 350); }, 'lien') : null];
       // On relit toutes les 20 secondes tant que la page est regardée.
@@ -1477,8 +1544,6 @@
       fiche.classList.add('sous'); fiche.scrollTop = 0;
       if (fermeture) fermable(fermeture, !conduire);
       etat = 'suivi';
-      // Pendant que le chauffeur finalise : le jeu « Allumez Paris » remplace la simple promenade.
-      if (conduire) setTimeout(() => { if (etat === 'suivi') proposerJeu(); }, 450);
     }, fiche.classList.contains('ouverte') ? 0 : 600);
   }
   /** « 06 12 34 56 78 » : un numéro français se lit par paires ; les autres restent tels quels. */
@@ -1604,12 +1669,14 @@
     },
     place: () => ({ x: point.x, y: point.y }),
     seule: () => etat === 'accueil',   // seule vers le premier point seulement
+    choisit: () => etat === 'avis',    // le client choisit ses avis : la voiture ne bouge pas toute seule
     arrive() { if (etat === 'accueil') demanderPrenom(); else if (etat === 'avis') proposer(); },
   };
 
   /** Écran tourné, clavier ouvert ou refermé : tout se replace, et les quartiers du trajet suivent la feuille. */
   function replacer() {
     placer();
+    if (partie) placerJeux();
     if (!V()) return;
     // Un moment du prix en cours ne se perd pas : on le termine tout de suite (le prix s'affiche, la
     // feuille remonte), puis on efface le tracé, dont les points ne correspondent plus à l'écran.

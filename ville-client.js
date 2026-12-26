@@ -383,45 +383,6 @@
     return { x: c[k].x + (c[k + 1].x - c[k].x) * t, y: c[k].y + (c[k + 1].y - c[k].y) * t, k };
   }
   let salut = 0;      // secondes d'appels de phares qui restent
-  // CLIENT : le jeu « Allumez Paris ». La ville est découpée en cases ; chaque case où passe la voiture
-  // s'allume et reste allumée (`peint` garde cette lumière). `compte` : faux quand la partie est finie.
-  // `piste` : le chemin de la voiture, en jaune, qui reste dessiné sur les rues jusqu'à la fin du jeu.
-  let jeu = null, peint = null, piste = null;
-  const PISTE = 0.5;   // la piste est dessinée à demi-taille : elle est large et douce
-  const caseDuJeu = (i, j) => ({ x: (i + 0.5) * L / jeu.cols, y: (j + 0.5) * jeu.bas * H / jeu.rangs });
-  function tamponner(x, y, r, force) {
-    const p = peint.getContext('2d');
-    p.save(); p.scale(MASQUE, MASQUE);
-    const d = p.createRadialGradient(x, y, 0, x, y, r);
-    d.addColorStop(0, `rgba(255,255,255,${force})`); d.addColorStop(1, 'rgba(255,255,255,0)');
-    p.fillStyle = d; p.fillRect(x - r, y - r, r * 2, r * 2);
-    p.restore();
-  }
-  /** La voiture allume la case où elle se trouve ; une case neuve fait deux étincelles. */
-  function allumerRues() {
-    if (!jeu || !peint) return;
-    if (auto.v > 8) {
-      tamponner(auto.x, auto.y, 44 * taille, 0.35);
-      // Le chemin parcouru reste en jaune : c'est lui qui montre, d'un coup d'œil, les rues déjà allumées.
-      const g = piste.getContext('2d');
-      g.setTransform(ech * PISTE, 0, 0, ech * PISTE, 0, 0);
-      g.lineCap = g.lineJoin = 'round'; g.lineWidth = 9 * taille;
-      g.strokeStyle = jour ? '#F0A020' : '#FFC454';
-      g.beginPath(); g.moveTo(jeu.x ?? auto.x, jeu.y ?? auto.y); g.lineTo(auto.x, auto.y); g.stroke();
-    }
-    jeu.x = auto.x; jeu.y = auto.y;
-    if (!jeu.compte) return;
-    const i = Math.floor(auto.x / (L / jeu.cols)), j = Math.floor(auto.y / (jeu.bas * H / jeu.rangs));
-    if (i < 0 || i >= jeu.cols || j < 0 || j >= jeu.rangs || jeu.vues[j * jeu.cols + i]) return;
-    jeu.vues[j * jeu.cols + i] = 1; jeu.n++;
-    if (!calme.matches) for (let k = 0; k < 2; k++) {
-      const a = Math.random() * TAU, v = 50 + Math.random() * 120;
-      etincelles.push({ x: auto.x, y: auto.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.3, r: 1.2 + Math.random() * 1.6 });
-    }
-    // À mi-chemin, la tour scintille ; tout allumé, une grande onde part de la voiture.
-    if (jeu.n === Math.ceil(jeu.vues.length / 2)) scintille = Math.max(scintille, 2);
-    if (jeu.n === jeu.vues.length) { ondes.push({ x: auto.x, y: auto.y, t: 0 }); scintille = 3; }
-  }
   window.__ville = {
     auto,
     /** Allume ou éteint le quartier d'un avis. */
@@ -459,23 +420,6 @@
     },
     /** Le moment du prix a été écourté : le chemin se montre en entier. */
     boucler() { if (trace) { trace.part = 1; if (trace.chemin) trace.s = trace.total; } },
-    /**
-     * Le jeu « Allumez Paris ». `bas` (un nombre) : une partie commence, sur la ville du haut de l'écran
-     * jusqu'à cette hauteur. `false` : la partie est finie, la ville reste allumée. `null` : tout s'éteint.
-     */
-    jeu(bas) {
-      if (bas === false) { if (jeu) jeu.compte = false; return; }
-      if (peint) { peint.width = peint.height = 0; peint = null; }
-      if (piste) { piste.width = piste.height = 0; piste = null; }
-      jeu = null;
-      if (typeof bas !== 'number') return;
-      const cote = 46 * taille, cols = Math.max(3, Math.round(L / cote)), rangs = Math.max(2, Math.round(bas / cote));
-      jeu = { cols, rangs, bas: bas / H, vues: new Uint8Array(cols * rangs), n: 0, compte: true };
-      peint = nouvelleToile(L * MASQUE, H * MASQUE);
-      piste = nouvelleToile(L * ech * PISTE, H * ech * PISTE);
-    },
-    /** La part de la ville déjà allumée dans la partie en cours, de 0 à 1. */
-    part: () => (jeu ? jeu.n / jeu.vues.length : 0),
     /** Deux appels de phares : la réservation vient d'être finalisée. */
     saluer() { salut = calme.matches ? 0 : 1.1; ondes.push({ x: auto.x, y: auto.y, t: 0.2 }); },
     /** Passe la ville en mode jour (true) ou nuit (false) : mêmes rues, redessinées dans les autres couleurs. */
@@ -505,6 +449,26 @@
     },
   };
 
+  // CLIENT : la voiture ne reste pas garée dans le titre (demande de Sam, 26/12). Elle y passe, bouscule
+  // les lettres, puis, une fois arrêtée dessus sans doigt ni trajet à suivre, elle revient au centre de la
+  // ville encore visible : la phrase se remet en place et reste lisible.
+  let doigtPose = false, arretTitre = 0;
+  function sortirDuTitre(dt) {
+    // Pas pendant le choix des avis : en repartant, la voiture pourrait cocher une plaque sans que le client le veuille.
+    if (doigtPose || touches.size || trace || calme.matches || parcours.choisit() || Math.hypot(but.x - auto.x, but.y - auto.y) > 30) { arretTitre = 0; return; }
+    const t = document.getElementById('titre').getBoundingClientRect();
+    if (auto.x < t.left - 20 || auto.x > t.right + 20 || auto.y < t.top - 20 || auto.y > t.bottom + 20) { arretTitre = 0; return; }
+    arretTitre += dt;
+    if (arretTitre < 0.35) return;
+    arretTitre = 0;
+    const haut = document.querySelector('main').getBoundingClientRect().bottom, feuille = document.getElementById('fiche');
+    const bas = feuille && feuille.classList.contains('ouverte') ? feuille.getBoundingClientRect().top : H;
+    const cadeau = document.getElementById('appat');
+    // Le cadeau à gagner occupe la droite de cette bande : la voiture se range alors à gauche.
+    but.x = L * (cadeau && !cadeau.hidden ? 0.24 : 0.5);
+    but.y = borne(bas - haut > 70 ? (haut + bas) / 2 : haut + 34, 20, H - 20);
+  }
+
   function conduire(dt) {
     const joue = temps - dernierGeste < 3; // CLIENT : 3 secondes
     if (touches.size) {
@@ -518,6 +482,7 @@
       const c = clients.reduce((m, k) => (Math.hypot(k.x - auto.x, k.y - auto.y) < Math.hypot(m.x - auto.x, m.y - auto.y) ? k : m));
       but.x = c.x; but.y = c.y;
     }
+    sortirDuTitre(dt);
     const dx = but.x - auto.x, dy = but.y - auto.y, d = Math.hypot(dx, dy);
     let ecart = 0, voulue = 0;
     if (d > 12) {
@@ -647,8 +612,6 @@
       m.fillRect(0, 0, masque.width, masque.height);
     }
     m.globalCompositeOperation = 'source-over';
-    // CLIENT : les rues allumées pendant le jeu ne s'éteignent pas.
-    if (peint) m.drawImage(peint, 0, 0);
     m.save();
     m.scale(MASQUE, MASQUE);
     const rond = (x, y, r, force) => {
@@ -752,8 +715,6 @@
         ctx.setTransform(ech, 0, 0, ech, 0, 0);
       }
     }
-    // CLIENT : les rues allumées pendant le jeu, en jaune.
-    if (piste) { ctx.globalAlpha = 0.8; ctx.drawImage(piste, 0, 0, L, H); ctx.globalAlpha = 1; }
 
     // CLIENT (K8) : le trajet tracé, en pointillés du départ jusqu'où la voiture est arrivée, et ses deux bouts.
     if (trace) {
@@ -834,12 +795,6 @@
     libererVraie();   // la vraie carte était placée pour l'ancienne taille d'écran : elle part, l'illustration reste
     sombre = dessinerVille(false); allumee = dessinerVille(true);
     masque = nouvelleToile(L * MASQUE, H * MASQUE); calque = nouvelleToile(L * ech, H * ech);
-    // L'écran change de taille pendant une partie : les cases déjà allumées le restent, à leur nouvelle place.
-    if (jeu && peint) {
-      peint.width = peint.height = 0; peint = nouvelleToile(L * MASQUE, H * MASQUE);
-      piste.width = piste.height = 0; piste = nouvelleToile(L * ech * PISTE, H * ech * PISTE); jeu.x = jeu.y = undefined;
-      jeu.vues.forEach((vue, n) => { if (vue) { const c = caseDuJeu(n % jeu.cols, Math.floor(n / jeu.cols)); tamponner(c.x, c.y, 44 * taille, 0.9); } });
-    }
     mesurerLettres();
     if (!avant.L) {
       // Départ en bas : la voiture monte tout de suite vers le titre et bouscule les lettres
@@ -862,7 +817,7 @@
     but.x = borne(e.clientX, 14, L - 14); but.y = borne(e.clientY, 14, H - 14);
     dernierGeste = temps;
   };
-  toile.addEventListener('pointerdown', (e) => { viser(e); ondes.push({ x: e.clientX, y: e.clientY, t: 0.55 }); });
+  toile.addEventListener('pointerdown', (e) => { doigtPose = true; viser(e); ondes.push({ x: e.clientX, y: e.clientY, t: 0.55 }); });
   toile.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) viser(e); });
   addEventListener('keydown', (e) => {
     // Avec Alt, Cmd ou Ctrl, la flèche reste un raccourci du navigateur (page précédente…)
@@ -872,6 +827,7 @@
     if (e.target instanceof HTMLInputElement) return;
     if (e.key.startsWith('Arrow')) { touches.add(e.key); e.preventDefault(); }
   });
+  addEventListener('pointerup', () => { doigtPose = false; }); addEventListener('pointercancel', () => { doigtPose = false; });
   addEventListener('keyup', (e) => { if (e.key === 'Meta') touches.clear(); else touches.delete(e.key); });
   addEventListener('blur', () => touches.clear());
 
@@ -881,7 +837,7 @@
     const dt = borne((ms - avantMs) / 1000, 0, 0.04);
     avantMs = ms; temps += dt; scintille = Math.max(0, scintille - dt);
     salut = Math.max(0, salut - dt);
-    conduire(dt); suivreTrace(); allumerRues(); bougerLettres(dt); prendreClients(); eclairer(dt); dessiner(dt);
+    conduire(dt); suivreTrace(); bougerLettres(dt); prendreClients(); eclairer(dt); dessiner(dt);
     boucle = requestAnimationFrame(image);
   }
   // Une seule boucle à la fois, même si Échap est appuyée deux fois de suite

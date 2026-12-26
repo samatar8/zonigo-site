@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://fmbbmvmkrtfrdrekoggk.supabase.co; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="/media/logo.png">
-<link rel="stylesheet" href="/client.css?v=20261226-23">
+<link rel="stylesheet" href="/client.css?v=20261226-24">
 <!-- Page du client d'un chauffeur (décision K1 du 25/12/2026) : zonigo.fr/c?k=<code>, ouverte par le QR code
      du chauffeur. Le CHAUFFEUR est en avant (son nom, son véhicule) ; ZoniGo ne signe qu'en bas.
      Le client peut réserver un trajet et voit son prix tout de suite (K4 : tout sur une feuille, la ville s'anime toute seule pendant qu'il écrit),
@@ -22,6 +22,7 @@
 </head>
 <body>
 <canvas id="ville" aria-label="Paris, la nuit. Glissez le doigt pour conduire la voiture jusqu'au point jaune."></canvas>
+<canvas id="jeux" hidden aria-label="Le jeu en cours. Il se joue au doigt."></canvas>
 <main>
   <div class="haut">
   <button class="marque" type="button" id="chauffeur" hidden><span class="objet sceau" id="sceau" aria-hidden="true"></span><span class="nom"><span id="nom"></span><small id="vehicule"></small></span><span class="plus" aria-hidden="true">Son profil</span></button>
@@ -29,15 +30,15 @@
   </div>
   <h1 id="titre">Un instant…</h1>
   <p id="guide"></p>
-  <!-- Le jeu « Allumez Paris » : un affichage de borne d'arcade. Les chiffres bougent sans cesse : ils ne sont
-       pas lus un à un, le résultat est dit dans la phrase au-dessus. -->
+  <!-- Le compteur des trois jeux : un affichage de borne d'arcade. Les chiffres bougent sans cesse : ils ne
+       sont pas lus un à un, le résultat est dit dans la phrase au-dessus. -->
   <div id="jeu" hidden>
-    <div class="hud" aria-hidden="true"><div><span>Rues</span><b id="jeuRues">0 %</b></div><div><span>Temps</span><b id="jeuTemps">0:30</b></div><div><span>Record</span><b id="jeuRecord">—</b></div></div>
-    <div class="jauge" aria-hidden="true"><i id="jeuJauge"></i></div>
-    <button type="button" class="lien" id="jeuBouton" hidden>Rejouer</button>
-    <button type="button" class="lien sans" id="jeuSans" hidden>Débloquer mon cadeau sans jouer</button>
+    <div class="hud" aria-hidden="true"><div><span id="jeuMot">Clients</span><b id="jeuScore">0</b></div><div><span id="jeuMilieuMot">Temps</span><b id="jeuMilieu"></b></div><div><span>Record</span><b id="jeuRecord">—</b></div></div>
+    <button type="button" class="lien" id="jeuBouton" hidden>Quitter le jeu</button>
   </div>
 </main>
+<!-- Le signe de chargement : une boucle quand le serveur tarde, une phrase quand il n'y a pas de réseau. -->
+<div id="charge" role="status" hidden><i aria-hidden="true"></i><span id="chargeMot">Chargement…</span></div>
 <div id="avis" role="group" aria-label="Ce que vous avez apprécié">
   <div class="pose"><button class="plaque objet" type="button" aria-pressed="false" data-id="conduite" data-m="Même conduite">La conduite</button></div>
   <div class="pose"><button class="plaque objet" type="button" aria-pressed="false" data-id="voiture" data-m="Même voiture">La voiture</button></div>
@@ -52,8 +53,9 @@
 <div class="pose" id="poseEtiquette"><button id="etiquette" type="button">Par ici</button></div>
 <div id="fiche" role="dialog" aria-live="polite"></div>
 <div id="pied"><img src="/media/logo.png" alt="">Propulsé par ZoniGo · <a href="/confidentialite#clients">Confidentialité</a></div>
-<script src="/client.js?v=20261226-23"></script>
-<script src="/ville-client.js?v=20261226-23"></script>
-<script src="/carte-client.js?v=20261226-23"></script>
+<script src="/client.js?v=20261226-24"></script>
+<script src="/ville-client.js?v=20261226-24"></script>
+<script src="/carte-client.js?v=20261226-24"></script>
+<script src="/jeux-client.js?v=20261226-24" defer></script>
 </body>
 </html>

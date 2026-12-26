@@ -240,7 +240,7 @@ html.jour .repere { color:#0A0F1E; }
 html.jour .sceau.photo { background:#E1E7FA; }
 html.jour button:focus-visible, html.jour input:focus-visible, html.jour a:focus-visible { outline-color:#8A5200; }
 
-/* ---------- Retours du 26/12 : plusieurs réservations, jeu « Allumez Paris », cadeau dans la ville ---------- */
+/* ---------- Retours du 26/12 : plusieurs réservations, trois jeux au choix, cadeau dans la ville ---------- */
 
 /* Le nombre de réservations, dans le bouton de l'accueil. */
 button small.compte { display:inline-block; margin-left:.45rem; min-width:1.5rem; padding:0 .4rem; border-radius:99px; background:#FFC454; color:#0A0F1E; font-size:.85rem; line-height:1.5rem; }
@@ -251,11 +251,25 @@ button small.compte { display:inline-block; margin-left:.45rem; min-width:1.5rem
 .hud span { display:block; font-size:.7rem; color:#EEF1FB; letter-spacing:.12em; }
 .hud b { font-size:1.15rem; color:#FFC454; text-shadow:2px 2px 0 #B3261E; white-space:nowrap; }
 .hud div:nth-child(2) { text-align:center; } .hud div:nth-child(3) { text-align:right; }
-.jauge { height:12px; margin-top:.3rem; border:2px solid #FFC454; background:rgba(10,15,30,.86); }
-.jauge i { display:block; height:100%; width:0; background:repeating-linear-gradient(90deg, #FFC454 0 8px, transparent 8px 10px); transition:width .2s linear; }
 #jeu.fini .hud b { animation:clignote .5s steps(2) 4; }
 @keyframes clignote { 50% { opacity:.25; } }
-#jeu button.lien { pointer-events:auto; width:auto; min-height:44px; padding:0 .2rem; color:#FFC454; text-shadow:0 0 3px #0A0F1E, 0 0 10px #0A0F1E; }
+/* « Quitter le jeu » : dans le coin de la toile, sous le compteur, pour laisser toute la hauteur au jeu. */
+#jeu button.lien { position:absolute; right:.9rem; top:100%; z-index:1; pointer-events:auto; width:auto; min-height:44px; padding:0 .2rem; color:#FFC454; text-shadow:0 0 3px #0A0F1E, 0 0 10px #0A0F1E; }
+
+/* La toile des trois jeux : posée sur la ville, sous le titre et le compteur, jusqu'en bas de l'écran. */
+#jeux { position:fixed; left:0; top:var(--haut, 40%); width:100%; height:calc(100% - var(--haut, 40%)); display:block; touch-action:none; -webkit-tap-highlight-color:transparent; border-top:2px solid #FFC454; }
+#jeux[hidden] { display:none; }
+/* Pendant un jeu, le pied de page s'efface : ses liens ne se touchent pas par erreur en pleine partie. */
+#jeux:not([hidden]) ~ #pied { display:none; }
+html.jour #jeux { border-color:#8A5200; }
+/* Le choix du jeu : trois grands boutons, le nom en jaune et le geste en une ligne. */
+.jeux { display:flex; flex-direction:column; gap:.55rem; margin-top:.9rem; }
+#fiche button.jeu { display:block; width:100%; min-height:64px; padding:.55rem .9rem; text-align:left; border:2px solid #34478C; border-radius:1rem; background:rgba(255,196,84,.06); color:#EEF1FB; font:inherit; }
+#fiche button.jeu b { display:block; font-size:1.1rem; color:#FFC454; }
+#fiche button.jeu span { display:block; margin-top:.1rem; font-size:.92rem; font-weight:700; color:#B9C3EA; }
+html.jour #fiche button.jeu { border-color:#C9B48A; background:#FFF8EA; color:#1B2550; }
+html.jour #fiche button.jeu b { color:#8A5200; }
+html.jour #fiche button.jeu span { color:#4A5578; }
 
 /* Le cadeau à gagner, dans la ville : il rebondit deux fois, puis attend. */
 #appat { pointer-events:auto; width:auto; min-height:44px; padding:.3rem .2rem; border:0; background:none; display:flex; flex-direction:column; align-items:center; gap:.1rem; }
@@ -265,14 +279,23 @@ button small.compte { display:inline-block; margin-left:.45rem; min-width:1.5rem
 @keyframes rebond { 40% { transform:translateY(-18px) scale(1.06); } }
 #appatMot { padding:.2rem .7rem; border-radius:99px; background:rgba(10,15,30,.9); color:#FFC454; font-size:.9rem; white-space:nowrap; }
 button.jouer { border-color:#FFC454; color:#FFC454; }
-@media (prefers-reduced-motion: reduce) { .pose.la #appat .cadeau, #jeu.fini .hud b { animation:none; } .jauge i { transition:none; } }
+@media (prefers-reduced-motion: reduce) { .pose.la #appat .cadeau, #jeu.fini .hud b { animation:none; } }
 
-html.jour .hud, html.jour .jauge { background:rgba(255,255,255,.94); border-color:#8A5200; }
+html.jour .hud { background:rgba(255,255,255,.94); border-color:#8A5200; }
 html.jour .hud span { color:#1B2550; }
 html.jour .hud b { color:#8A5200; text-shadow:2px 2px 0 #FFD98A; }
-html.jour .jauge i { background:repeating-linear-gradient(90deg, #D08A12 0 8px, transparent 8px 10px); }
 html.jour #jeu button.lien, html.jour button.jouer { color:#8A5200; text-shadow:0 0 3px #fff, 0 0 10px #fff; }
 html.jour button.jouer { border-color:#8A5200; text-shadow:none; }
 html.jour #appatMot { background:rgba(255,255,255,.94); color:#8A5200; }
-/* « Débloquer mon cadeau sans jouer » : hors de l'écran, mais bien visible dès que le clavier s'y arrête. */
-#jeu button.sans:not(:focus-visible) { position:absolute; width:1px; min-height:0; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); }
+
+/* Le signe de chargement : une pastille au-dessus de la feuille, avec une boucle qui tourne. */
+#charge { position:fixed; left:50%; top:60%; z-index:3; transform:translateX(-50%); display:flex; align-items:center; gap:.55rem; max-width:calc(100% - 2rem); padding:.45rem .9rem; border-radius:99px; border:1.5px solid #34478C; background:rgba(10,15,30,.94); color:#EEF1FB; font-size:.95rem; white-space:nowrap; pointer-events:none; }
+#charge[hidden] { display:none; }
+#charge i { flex:none; width:18px; height:18px; border-radius:50%; border:3px solid rgba(255,196,84,.3); border-top-color:#FFC454; animation:tourne .8s linear infinite; }
+#charge.coupe { border-color:#FFC454; color:#FFC454; }
+#charge.coupe i { display:none; }
+@keyframes tourne { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #charge i { animation-duration:2.4s; } }
+html.jour #charge { background:rgba(255,255,255,.96); border-color:#AEB9DE; color:#1B2550; }
+html.jour #charge i { border-color:rgba(138,82,0,.25); border-top-color:#8A5200; }
+html.jour #charge.coupe { border-color:#8A5200; color:#8A5200; }
