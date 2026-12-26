@@ -12,8 +12,8 @@
  *
  * Échanges avec le serveur, et rien d'autre : la fiche du chauffeur (lire_page_client), l'avis
  * (envoyer_retour_client), la réservation (fonction « reservation » : adresses, prix, réserver) et
- * son suivi (suivre_reservation). Aucun cookie. Une seule chose est gardée sur le téléphone du
- * client : la clé de suivi de sa réservation et son prénom, pour la retrouver en rouvrant la page.
+ * son suivi (suivre_reservation). Aucun cookie. Sont gardés sur le téléphone du client, et nulle part ailleurs chez lui :
+ * la clé de suivi de ses réservations, son prénom, son choix du mode jour ou nuit, son cadeau et son record au jeu.
  *
  * Sécurité : le nom du chauffeur, son véhicule et le prénom du client sont des textes saisis par
  * des personnes. Ils sont TOUJOURS posés avec textContent (fonction el), jamais avec innerHTML.
@@ -56,7 +56,7 @@
   const boutonMode = $('mode');
   function poserMode() {
     document.documentElement.classList.toggle('jour', clair);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', clair ? '#EEF1FB' : '#0A0F1E');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', clair ? '#FBF5E9' : '#0A0F1E');
     $('ville').setAttribute('aria-label', `Paris, ${clair ? 'de jour' : 'la nuit'}. Glissez le doigt pour conduire la voiture jusqu’au point jaune.`);
     boutonMode.setAttribute('aria-label', clair ? 'Passer en mode nuit' : 'Passer en mode jour');
     window.__ville?.mode(clair);
@@ -74,7 +74,7 @@
   const revient = adresse.get('r') === '1';
 
   let chauffeur = null;            // la fiche reçue du serveur
-  let etat = 'chargement';         // chargement, absent, menu, accueil, question (une fiche est ouverte), avis, trajet, fin, suivi
+  let etat = 'chargement';         // chargement, absent, menu, accueil, question (une fiche est ouverte), avis, trajet, fin, suivi, jeu
   let point = { x: 0, y: 0 };      // le point jaune de l'étape
   let retour = false;              // on revient d'une fiche : le point attend que la voiture s'éloigne
   let prenomDit = '', manque = null;
@@ -144,13 +144,16 @@
   /** « 26 décembre 2026 » à partir de « 2026-12-26 ». */
   const jourEnClair = (iso) => { const d = new Date(iso + 'T12:00:00'); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); };
 
-  // Le cadeau de bienvenue (K5) : débloqué à la fin de l'avis, si le chauffeur en offre un. Le téléphone
+  // Le cadeau de bienvenue (K5) : débloqué à la fin de l'avis ou par le jeu « Allumez Paris » (Sam, 26/12),
+  // si le chauffeur en offre un. Un seul cadeau, quel que soit le chemin. Le téléphone
   // s'en souvient jusqu'à la première réservation ; c'est le serveur qui l'applique, une fois par numéro.
   const CLE_CADEAU = 'zonigo.cadeau.' + code;
   const aCadeau = () => { try { return localStorage.getItem(CLE_CADEAU) === '1' && chauffeur.cadeau > 0; } catch { return false; } };
   /** Le cadeau a déjà servi sur ce téléphone : on ne le repromet pas. */
   const cadeauServi = () => { try { return localStorage.getItem(CLE_CADEAU) === '0'; } catch { return false; } };
   const garderCadeau = (oui) => { try { localStorage.setItem(CLE_CADEAU, oui ? '1' : '0'); } catch { /* navigation privée */ } };
+  /** Ce client peut-il encore gagner le cadeau ? Pas s'il l'a déjà (gagné ou servi), ni s'il a déjà réservé ici. */
+  const cadeauAGagner = () => chauffeur.cadeau > 0 && chauffeur.reservation === true && !cadeauServi() && !aCadeau() && !lesSuivis().length && !lesBons().length;
 
   const initiale = () => (Array.from(chauffeur.nom.trim())[0] ?? '?').toUpperCase();
   /** « 06 12 34 56 78 » pour un numéro français, sinon tel quel. */
@@ -333,7 +336,7 @@
     }
     if (!decu) V().toutAllumer();                 // toute la ville et la tour Eiffel
     if (decu) V().titre(`Merci${prenom()}.`, 'Je ferai mieux.');
-    else if (oui && chauffeur.cadeau > 0 && chauffeur.reservation && !cadeauServi() && !lesSuivis().length) {
+    else if (oui && cadeauAGagner()) {
       // Le moment surprise : la ville s'allume et un cadeau apparaît, sans que le client l'ait cherché.
       garderCadeau(true);
       V().titre(`Merci${prenom()}.`, 'Un cadeau pour vous.');
@@ -367,7 +370,8 @@
 
   /** Tout ce que le client veut retrouver : qui, quelle voiture, quelle catégorie, comment payer. */
   function voirChauffeur(force) {
-    if (!chauffeur || envoiEnCours) return;   // pendant un envoi, on attend la réponse
+    if (!chauffeur || envoiEnCours || etat === 'jeu') return;   // pendant un envoi ou une partie, on attend
+    arreterJeu(); oterAppat();
     if (force !== true && fiche.classList.contains('ouverte')) return;   // une question est déjà posée : on ne la remplace pas
     const avant = etat;
     poseEtiquette.classList.remove('la');
@@ -518,6 +522,7 @@
    */
   function menu() {
     etat = 'menu';
+    arreterJeu();
     poses.forEach((p) => p.classList.remove('la')); poseEtiquette.classList.remove('la');
     oterTrace();
     if (V()) V().oterPoint();
@@ -534,8 +539,10 @@
         mot ? el('figure', { class: 'mot' }, el('blockquote', {}, `«\u00A0${mot}\u00A0»`), el('figcaption', {}, `Écrit par ${chauffeur.nom}`)) : null,
         choix(boutonTrajet(),
           lesBons().length ? bouton('Mon dernier bon de commande', () => void voirBon(lesBons().at(-1), menu)) : null,
-          bouton('Donner un avis', () => { fermerFiche(); V().eteindre(); plaques.forEach((b, i) => { b.classList.remove('choisi'); b.setAttribute('aria-pressed', 'false'); dedans[i] = false; }); manque = null; accueillir(); }, chauffeur.reservation ? undefined : 'fort')));
+          bouton('Donner un avis', () => { oterAppat(); fermerFiche(); V().eteindre(); plaques.forEach((b, i) => { b.classList.remove('choisi'); b.setAttribute('aria-pressed', 'false'); dedans[i] = false; }); manque = null; accueillir(); }, chauffeur.reservation ? undefined : 'fort')));
       etat = 'menu';
+      // Le cadeau à gagner se pose dans la ville, entre le titre et la feuille (voir « Allumez Paris »).
+      setTimeout(() => { if (etat === 'menu') poserAppat(); }, 450);
     }, 500);
   }
 
@@ -591,14 +598,15 @@
     { cle: 'quand', nom: 'Quand', aide: '', mini: 2, maxi: 20, auto: 'off', type: 'datetime-local', blanc: 'Quand', jaune: 'partez-vous ?', manque: 'Choisissez le jour et l’heure, au moins 30 minutes à l’avance.' },
     { cle: 'prenom', nom: 'Prénom et nom', aide: 'Léa Martin', mini: 2, maxi: 60, auto: 'name', blanc: 'Parfait.', jaune: 'À quel nom ?', manque: 'Indiquez votre prénom et votre nom.' },
     { cle: 'telephone', nom: 'Téléphone', aide: '06…', mini: 9, maxi: 20, auto: 'tel', type: 'tel', blanc: 'Parfait.', jaune: 'À quel nom ?', manque: 'Ce numéro ne semble pas complet.' },
-    // Facultatif (K6) : pour recevoir le bon de commande. Sans e-mail, le bon reste sur cette page.
-    { cle: 'email', nom: 'E-mail, pour recevoir votre bon (facultatif)', aide: 'lea@exemple.fr', mini: 0, maxi: 120, auto: 'email', type: 'email', blanc: 'Parfait.', jaune: 'À quel nom ?', manque: 'Cette adresse e-mail ne semble pas complète. Vous pouvez aussi la laisser vide.' },
+    // Demandé (Sam, 26/12) : c'est par e-mail que la confirmation et le bon de commande arrivent si le
+    // client a refermé la page. La ligne dit pourquoi on le demande.
+    { cle: 'email', nom: 'E-mail, pour recevoir votre confirmation', aide: 'lea@exemple.fr', mini: 6, maxi: 120, auto: 'email', type: 'email', blanc: 'Parfait.', jaune: 'À quel nom ?', manque: 'Indiquez votre e-mail : votre confirmation et votre bon de commande y arrivent.' },
   ];
   /** La ligne est-elle bien remplie ? Mêmes règles que le serveur (fonction « reservation » et reserver_trajet). */
   const ligneBonne = (l) => {
     const v = trajet[l.cle].trim();
     if (l.cle === 'telephone') return /^\+?[0-9]{9,15}$/.test(numeroPropre(v));
-    if (l.cle === 'email') return v === '' || /^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(v);
+    if (l.cle === 'email') return /^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(v);
     if (l.cle === 'quand') return moment() !== null;
     if (l.cle === 'depart' || l.cle === 'arrivee') return lieux[l.cle] !== null;
     return v.length >= l.mini;
@@ -618,16 +626,19 @@
   function oterTrace() {
     clearTimeout(momentEnCours); finDuMoment = null;
     reperes.forEach((r) => r.classList.remove('la'));
+    // Sans trajet, la vraie carte repart aussi (la ville s'en charge, en fondu).
     if (V()) V().tracer();
   }
   /**
    * Où poser le départ et l'arrivée dans la ville : dans la bande visible entre le titre et la feuille
    * repliée, en gardant la VRAIE direction du trajet (le nord en haut). Seule la longueur est adaptée à l'écran.
    */
-  function boutsDuTrajet(depart, arrivee) {
+  const bandeDuTrajet = () => {
     const haut = document.querySelector('main').getBoundingClientRect().bottom + 34;
-    const bas = Math.max(haut + 80, innerHeight - 395);
-    const gauche = 46, droite = innerWidth - 46;
+    return { haut, bas: Math.max(haut + 80, innerHeight - 395), gauche: 46, droite: innerWidth - 46 };
+  };
+  function boutsDuTrajet(depart, arrivee) {
+    const { haut, bas, gauche, droite } = bandeDuTrajet();
     let dx = (arrivee.longitude - depart.longitude) * Math.cos(depart.latitude * Math.PI / 180), dy = depart.latitude - arrivee.latitude;
     if (!Number.isFinite(dx) || !Number.isFinite(dy) || Math.hypot(dx, dy) < 1e-9) { dx = 1; dy = -0.4; }
     // La plus grande longueur qui tient dans la bande, sans dépasser ce qui reste agréable à suivre des yeux.
@@ -677,18 +688,21 @@
   // La clé de suivi de la réservation reste sur le téléphone du client (et nulle part ailleurs chez lui) :
   // c'est elle qui lui permet de retrouver sa réservation en rouvrant la page, sans compte.
   const CLE_SUIVI = 'zonigo.reservation.' + code;
-  // Plusieurs réservations peuvent se suivre (cinq au plus) : la page montre la dernière faite ;
-  // quand elle est passée ou effacée, la précédente revient.
-  const lesSuivis = () => { try { const s = JSON.parse(localStorage.getItem(CLE_SUIVI) ?? '[]'); return Array.isArray(s) ? s : []; } catch { return []; } };
-  const lireSuivi = () => lesSuivis().at(-1) ?? null;
-  /** Garde une réservation de plus (`s`), ou oublie la dernière (`null`). */
-  const garderSuivi = (s) => {
-    try {
-      const tous = lesSuivis();
-      if (s) tous.push(s); else tous.pop();
-      if (tous.length) localStorage.setItem(CLE_SUIVI, JSON.stringify(tous.slice(-5))); else localStorage.removeItem(CLE_SUIVI);
-    } catch { /* navigation privée : on continue sans mémoire */ }
+  // Plusieurs réservations peuvent se suivre (cinq au plus). Le client peut en faire une autre sans
+  // attendre que la première soit finalisée (retour de Sam, 26/12) : l'accueil les liste toutes.
+  // `courant` : la clé de celle que la page montre ; sans elle, c'est la dernière faite.
+  let courant = null;
+  const lesSuivis = () => { try { const s = JSON.parse(localStorage.getItem(CLE_SUIVI) ?? '[]'); return Array.isArray(s) ? s.filter((x) => x && typeof x.jeton === 'string') : []; } catch { return []; } };
+  const lireSuivi = () => { const tous = lesSuivis(); return tous.find((x) => x.jeton === courant) ?? tous.at(-1) ?? null; };
+  const ecrireSuivis = (tous) => {
+    try { if (tous.length) localStorage.setItem(CLE_SUIVI, JSON.stringify(tous.slice(-5))); else localStorage.removeItem(CLE_SUIVI); } catch { /* navigation privée : on continue sans mémoire */ }
   };
+  /** Garde une réservation, qui devient celle qu'on montre. */
+  const garderSuivi = (s) => { ecrireSuivis([...lesSuivis().filter((x) => x.jeton !== s.jeton), s]); courant = s.jeton; };
+  /** Oublie UNE réservation, désignée par sa clé : jamais « celle qu'on montre », qui a pu changer entre-temps. */
+  const oublierSuivi = (jeton) => { ecrireSuivis(lesSuivis().filter((x) => x.jeton !== jeton)); if (courant === jeton) courant = null; };
+  /** Complète une réservation gardée (vue, résumé) sans changer sa place dans la liste. */
+  const noterSuivi = (jeton, plus) => ecrireSuivis(lesSuivis().map((x) => (x.jeton === jeton ? { ...x, ...plus } : x)));
 
   // Les réservations passées (K6) : la page ne les suit plus, mais garde leur clé pour que le client
   // retrouve son bon de commande. Cinq au plus. Une clé n'est jamais oubliée sur une réponse vide : le bon
@@ -698,12 +712,33 @@
   const garderBons = (liste) => { try { if (liste.length) localStorage.setItem(CLE_BONS, JSON.stringify(liste.slice(-5))); else localStorage.removeItem(CLE_BONS); } catch { /* navigation privée */ } };
   const ajouterBon = (jeton) => garderBons([...lesBons().filter((j) => j !== jeton), jeton]);
 
-  /** Le bouton d'entrée. Une réservation déjà faite se retrouve toujours, même si le chauffeur n'en prend plus de nouvelles. */
+  /**
+   * Les boutons d'entrée. « Réserver un trajet » est toujours là si le chauffeur prend des réservations,
+   * même quand une réservation est déjà en cours ; les réservations déjà faites se retrouvent juste dessous,
+   * même si le chauffeur n'en prend plus de nouvelles.
+   */
   function boutonTrajet() {
-    if (!chauffeur.reservation && !lireSuivi()) return null;
-    return lireSuivi()
-      ? bouton('Voir ma réservation', () => { fermerFiche(); setTimeout(suivreReservation, 350); }, 'fort')
-      : bouton('Réserver un trajet', () => { fermerFiche(); setTimeout(lancerTrajet, 350); }, 'fort');
+    const n = lesSuivis().length;
+    const reserver = chauffeur.reservation
+      ? bouton(aCadeau() ? `Réserver avec −${chauffeur.cadeau} %` : 'Réserver un trajet', () => { arreterJeu(); fermerFiche(); setTimeout(lancerTrajet, 350); }, 'fort')
+      : null;
+    if (!n) return reserver;
+    const voir = n === 1
+      ? bouton('Ma réservation', () => { courant = null; statutVu = ''; fermerFiche(); setTimeout(suivreReservation, 350); }, reserver ? undefined : 'fort')
+      : el('button', { type: 'button', class: reserver ? undefined : 'fort', onclick: () => { fermerFiche(); setTimeout(listerReservations, 350); } }, 'Mes réservations', el('small', { class: 'compte' }, String(n)));
+    return [reserver, voir];
+  }
+
+  /** Plusieurs réservations en cours : la liste, la plus récente en premier. Un appui ouvre son suivi. */
+  function listerReservations() {
+    const tous = lesSuivis().reverse();
+    if (tous.length < 2) { courant = null; void suivreReservation(); return; }
+    V().titre('Vos', 'réservations.');
+    guide.textContent = '';
+    ouvrirFiche(el('h2', {}, `${tous.length} réservations avec ${chauffeur.nom}`),
+      choix(tous.map((x, i) => bouton(typeof x.resume === 'string' && x.resume ? x.resume : `Réservation ${tous.length - i}`,
+        () => { courant = x.jeton; statutVu = ''; fermerFiche(); setTimeout(suivreReservation, 350); }))));
+    fermable(() => setTimeout(menu, 350));
   }
 
   /** Où poser le quartier d'une ligne : en zigzag dans ce qui reste visible de la ville, au-dessus de la feuille. */
@@ -743,6 +778,9 @@
 
   /** La feuille unique. `refus` : ce que le serveur a répondu à un premier envoi. */
   function lancerTrajet(refus) {
+    oterAppat(); delete fiche.dataset.suivi;
+    // Les vraies rues se chargent pendant que le client écrit ses adresses (K11). Sans elles, rien ne casse.
+    if (!calme.matches) void window.__carte?.charger();
     poses.forEach((p) => p.classList.remove('la')); poseEtiquette.classList.remove('la');
     oterTrace();
     V().eteindre(); allumes.fill(false); titreTrajet = ''; replie = false;
@@ -821,7 +859,12 @@
       V().eteindre(); allumes.fill(false); allumes[0] = allumes[1] = allumes[2] = true;
       // Un titre court, posé AVANT de mesurer la place qui reste : le trajet se dessine sous lui.
       titreTrajet = 'moment'; V().titre('Votre trajet', 'se dessine.');
-      const [a, b] = boutsDuTrajet(depart, arrivee);
+      // La vraie carte (K11) : les vraies rues et le vrai chemin, si le fichier des rues est arrivé et que le
+      // trajet est dedans. Sinon, l'illustration et un trait droit, comme avant.
+      let plan = null;
+      try { plan = window.__carte?.plan(depart, arrivee, bandeDuTrajet(), innerWidth, innerHeight) ?? null; } catch { plan = null; }
+      const [a, b] = plan ? [plan.a, plan.b] : boutsDuTrajet(depart, arrivee);
+      if (plan) V().carte(plan);
       poserRepere(reperes[0], bref(depart.nom), a, b);
       reperes[1].classList.remove('la');
       let fini = false;
@@ -830,6 +873,7 @@
         if (fini) return; fini = true;
         clearTimeout(momentEnCours); finDuMoment = null;
         if (moi !== numero || etat !== 'trajet') { oterTrace(); return; }
+        if (!estArrivee) V().boucler();   // moment écourté : le chemin se montre quand même en entier
         // « … s’allume » seulement si le quartier s'est vraiment allumé.
         poserRepere(reperes[1], estArrivee ? `${bref(arrivee.nom)} s’allume` : bref(arrivee.nom), b, a);
         replie = true;
@@ -839,14 +883,15 @@
         envoyer.focus({ preventScroll: true });
       };
       finDuMoment = fin;
-      V().tracer(a, b, () => fin(true));
+      V().tracer(a, b, () => fin(true), plan?.chemin);
       // Secours : si la voiture est détournée (le client a touché la ville), le prix arrive quand même.
-      momentEnCours = setTimeout(() => fin(false), 3600);
+      // Sur la vraie carte, le chemin est plus long qu'un trait droit : on lui laisse un peu plus de temps.
+      momentEnCours = setTimeout(() => fin(false), plan ? 6000 : 3600);
     };
 
     const champs = LIGNES.map((l) => {
       const adresse = l.cle === 'depart' || l.cle === 'arrivee';
-      const champ = el('input', { id: 'trajet-' + l.cle, type: l.type ?? 'text', inputmode: l.type === 'tel' ? 'tel' : l.type === 'email' ? 'email' : undefined, autocapitalize: l.type === 'email' ? 'none' : undefined, autocomplete: l.auto, maxlength: l.type === 'datetime-local' ? undefined : String(l.maxi), placeholder: l.aide || undefined, 'aria-describedby': 'trajet-alerte', enterkeyhint: l.cle === 'telephone' ? 'send' : 'next' });
+      const champ = el('input', { id: 'trajet-' + l.cle, type: l.type ?? 'text', inputmode: l.type === 'tel' ? 'tel' : l.type === 'email' ? 'email' : undefined, autocapitalize: l.type === 'email' ? 'none' : undefined, autocomplete: l.auto, maxlength: l.type === 'datetime-local' ? undefined : String(l.maxi), placeholder: l.aide || undefined, 'aria-describedby': 'trajet-alerte', enterkeyhint: l.cle === 'email' ? 'send' : 'next' });
       champ.value = trajet[l.cle];
       // Adresses : pas de correction automatique. Sur iPhone, une correction pas encore validée (« Eiffel » proposé
       // au-dessus du clavier) se validait juste après le choix d'une adresse et l'annulait.
@@ -1063,11 +1108,161 @@
     if (refus || !recu || !recu.jeton) { lancerTrajet(refus ?? 'La réservation n’est pas partie. Renvoyez-la.'); return; }
     prenomDit = prenomDe(trajet.prenom);
     if (!offre) garderCadeau(false);   // le cadeau a servi
-    garderSuivi({ jeton: recu.jeton, prenom: prenomDit }); statutVu = '';
+    garderSuivi({ jeton: recu.jeton, prenom: prenomDit }); statutVu = ''; delete fiche.dataset.suivi;
     trajet.depart = ''; trajet.arrivee = ''; trajet.quand = ''; trajet.propose = ''; lieux.depart = null; lieux.arrivee = null; devis = null; suite = false; offre = false;
     void suivreReservation();
   }
 
+  // ---------- Le jeu « Allumez Paris » (demande de Sam, 26/12 : un petit jeu d'arcade) ----------
+  // Chaque rue où passe la voiture s'allume et reste allumée. Un chrono, un pourcentage, un record gardé
+  // sur le téléphone. Deux usages : pendant que le chauffeur finalise une réservation (pour le score), et
+  // depuis l'accueil pour débloquer le cadeau de bienvenue. Là, tout le monde gagne, et le pourcentage du
+  // cadeau est dit avant : ni hasard ni lot variable. C'est ville-client.js qui allume et qui compte.
+  const CLE_RECORD = 'zonigo.jeu.record';
+  const lireRecord = () => { try { const n = Number(localStorage.getItem(CLE_RECORD)); return Number.isInteger(n) && n > 0 && n <= 100 ? n : 0; } catch { return 0; } };
+  const hud = $('jeu'), jeuRues = $('jeuRues'), jeuTemps = $('jeuTemps'), jeuRecord = $('jeuRecord'), jeuJauge = $('jeuJauge'), jeuBouton = $('jeuBouton'), jeuSans = $('jeuSans');
+  const DUREE_LIBRE = 30, DUREE_CADEAU = 20;
+  // La partie en cours : { cadeau, duree, debut (0 tant que le client n'a pas touché la ville), finie }.
+  let partie = null;
+  const minutes = (s) => `0:${String(Math.max(0, Math.ceil(s))).padStart(2, '0')}`;
+  /** Jusqu'où la ville se joue : le haut de la feuille si elle est ouverte, sinon tout l'écran. */
+  const basDuJeu = () => (fiche.classList.contains('ouverte') ? Math.max(120, fiche.getBoundingClientRect().top) : innerHeight);
+  function afficherJeu() {
+    if (!partie) return;
+    const part = partie.finie ? partie.score : Math.round(V().part() * 100);
+    const reste = partie.debut ? partie.duree - (performance.now() - partie.debut) / 1000 : partie.duree;
+    jeuRues.textContent = `${part} %`;
+    jeuTemps.textContent = partie.finie ? '0:00' : minutes(reste);
+    jeuJauge.style.setProperty('width', `${part}%`);
+    const record = lireRecord();
+    jeuRecord.textContent = record ? `${record} %` : '—';
+    if (!partie.finie && partie.debut && (reste <= 0 || part >= 100)) finirJeu(part);
+  }
+  /** Montre le jeu, prêt à partir : le chrono démarre au premier geste du client. */
+  function ouvrirJeu(cadeau) {
+    partie = { cadeau, duree: cadeau ? DUREE_CADEAU : DUREE_LIBRE, debut: 0, finie: false, score: 0 };
+    V().jeu(null);
+    hud.hidden = false; hud.classList.remove('fini');
+    // Depuis l'accueil, le jeu se quitte à tout moment ; pendant une finalisation, la feuille reste là.
+    jeuBouton.hidden = etat !== 'jeu'; jeuBouton.textContent = 'Quitter le jeu';
+    jeuSans.hidden = !cadeau;
+    afficherJeu(); V().titre();
+  }
+  /** Pendant que le chauffeur finalise : le jeu est proposé une fois ; une relecture ne le relance pas. */
+  function proposerJeu() {
+    if (partie || calme.matches) { if (calme.matches) guide.textContent = ''; return; }
+    guide.textContent = 'En attendant, allumez Paris : chaque rue où passe la voiture s’allume.';
+    ouvrirJeu(false);
+  }
+  function arreterJeu() {
+    if (V()) V().jeu(null);
+    if (!partie) return;
+    partie = null; hud.hidden = true;
+    if (V()) V().titre();
+  }
+  function finirJeu(score) {
+    partie.finie = true; partie.score = score;
+    V().jeu(false);   // le compte s'arrête, la ville reste allumée
+    hud.classList.add('fini');
+    V().saluer();
+    if (partie.cadeau) { gagnerCadeau(score); return; }
+    const nouveau = score > lireRecord();
+    if (nouveau) { try { localStorage.setItem(CLE_RECORD, String(score)); } catch { /* navigation privée */ } }
+    guide.textContent = `Paris allumé à ${score} %.${nouveau ? ' Nouveau record.' : ''}`;
+    afficherJeu();
+    if (etat === 'jeu') {
+      // Partie rejouée depuis l'accueil : une feuille propose la suite.
+      jeuBouton.hidden = true;
+      setTimeout(() => {
+        if (etat !== 'jeu') return;
+        ouvrirFiche(el('h2', {}, nouveau ? 'Nouveau record' : `Paris allumé à ${score} %`), choix(boutonTrajet(), bouton('Rejouer', rejouer)));
+        fermable(() => setTimeout(menu, 350), false);
+        etat = 'jeu';
+      }, 600);
+    } else { jeuBouton.hidden = false; jeuBouton.textContent = 'Rejouer'; }
+    V().titre();
+  }
+  /** Une partie pour le plaisir, depuis l'accueil : le cadeau est déjà gagné. */
+  function rejouer() {
+    fermerFiche(); etat = 'jeu'; V().eteindre();
+    V().titre('Allumez Paris.', 'Battez votre record.');
+    guide.textContent = 'Chaque rue où passe la voiture s’allume.';
+    ouvrirJeu(false);
+  }
+  // Premier geste dans la ville (doigt, souris ou flèches) : le chrono part.
+  const partir = () => {
+    if (!partie || partie.debut || partie.finie) return;
+    partie.debut = performance.now();
+    V().jeu(basDuJeu());
+  };
+  $('ville').addEventListener('pointerdown', partir);
+  addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow') && !(e.target instanceof HTMLInputElement)) partir(); });
+  setInterval(() => { if (partie && !partie.finie) afficherJeu(); }, 200);
+  jeuBouton.addEventListener('click', () => {
+    if (!partie) return;
+    if (etat === 'jeu') { V().eteindre(); menu(); return; }
+    guide.textContent = 'C’est reparti : chaque rue où passe la voiture s’allume.';
+    ouvrirJeu(false);
+  });
+  // Pour qui ne peut pas jouer (lecteur d'écran, clavier seul) : le cadeau s'obtient aussi sans partie.
+  jeuSans.addEventListener('click', () => { if (partie && partie.cadeau && !partie.finie) { partie.finie = true; gagnerCadeau(null); } });
+
+  // Le cadeau à gagner, posé dans la ville à l'accueil : il rebondit deux fois, la voiture lui fait un
+  // appel de phares. C'est un vrai bouton (clavier, lecteur d'écran).
+  const poseAppat = $('poseAppat'), appat = $('appat');
+  function oterAppat() { poseAppat.classList.remove('la'); appat.hidden = true; }
+  function poserAppat() {
+    if (!chauffeur || !cadeauAGagner() || !fiche.classList.contains('ouverte')) { oterAppat(); return; }
+    const haut = document.querySelector('main').getBoundingClientRect().bottom, bas = fiche.getBoundingClientRect().top;
+    // Pas la place entre le titre et la feuille (petit écran, long mot d'accueil) : le cadeau passe dans la feuille.
+    if (bas - haut < 96) {
+      oterAppat();
+      if (!fiche.querySelector('.jouer')) fiche.querySelector('.choix')?.append(bouton(calme.matches ? `Mon cadeau : −${chauffeur.cadeau} %` : `Jouer pour gagner −${chauffeur.cadeau} %`, jouerCadeau, 'jouer'));
+      return;
+    }
+    $('appatMot').textContent = calme.matches ? `Votre cadeau : −${chauffeur.cadeau} %` : `Jouez, gagnez −${chauffeur.cadeau} %`;
+    appat.setAttribute('aria-label', calme.matches ? `Débloquer mon cadeau : ${chauffeur.cadeau} % sur mon premier trajet` : `Jouer pour gagner ${chauffeur.cadeau} % sur mon premier trajet`);
+    poseAppat.style.setProperty('left', Math.round(innerWidth * 0.68) + 'px');
+    poseAppat.style.setProperty('top', Math.round((haut + bas) / 2) + 'px');
+    const deja = poseAppat.classList.contains('la');
+    appat.hidden = false;
+    // Le bouton vient de réapparaître : la classe est posée à l'image suivante, pour que son arrivée s'anime.
+    requestAnimationFrame(() => { if (etat === 'menu' && !appat.hidden) poseAppat.classList.add('la'); });
+    if (!deja && !calme.matches) setTimeout(() => { if (etat === 'menu') V().saluer(); }, 500);
+  }
+  /** Le client touche le cadeau : une partie de vingt secondes, et le cadeau au bout, quel que soit le score. */
+  function jouerCadeau() {
+    if (etat !== 'menu' || !cadeauAGagner()) return;
+    oterAppat(); fermerFiche();
+    // Moins d'animations demandées au téléphone : pas de jeu, le cadeau tout de suite.
+    if (calme.matches) { gagnerCadeau(null); return; }
+    etat = 'jeu';
+    V().eteindre();
+    V().titre('Allumez Paris.', `−${chauffeur.cadeau} % à la clé.`);
+    guide.textContent = `Glissez le doigt : chaque rue où passe la voiture s’allume. ${DUREE_CADEAU} secondes, et le cadeau est à vous.`;
+    ouvrirJeu(true);
+  }
+  appat.addEventListener('click', jouerCadeau);
+  /** Le cadeau est gagné : la ville s'allume, la boîte s'ouvre, et la remise se verra dans le prix. `score` : null sans partie. */
+  function gagnerCadeau(score) {
+    garderCadeau(true);
+    hud.hidden = true; partie = null; V().jeu(false);
+    etat = 'fin';
+    V().toutAllumer();
+    V().titre(score === null ? 'Un cadeau' : 'Bien joué.', score === null ? 'pour vous.' : `−${chauffeur.cadeau} % débloqués.`);
+    guide.textContent = score === null ? '' : `Paris allumé à ${score} %.`;
+    setTimeout(() => {
+      if (etat !== 'fin') return;
+      ouvrirFiche(
+        el('div', { class: 'cadeau', 'aria-hidden': 'true' }, el('i', {}), el('b', {})),
+        el('h2', {}, 'Votre cadeau de bienvenue'),
+        el('p', {}, `${chauffeur.cadeau} % sur votre premier trajet avec ${chauffeur.nom}. Il s’applique tout seul au prix.`),
+        choix(bouton(`Réserver avec −${chauffeur.cadeau} %`, () => { devis = null; V().jeu(null); fermerFiche(); setTimeout(lancerTrajet, 350); }, 'fort'),
+          calme.matches ? null : bouton('Rejouer', rejouer)));
+      fermable(() => { V().jeu(null); setTimeout(menu, 350); }, false);
+      etat = 'fin';
+    }, 700);
+  }
   // ---------- Suivre sa réservation ----------
   let veille = 0;   // la relecture régulière, tant que la réservation n'est pas finalisée
 
@@ -1129,19 +1324,27 @@
     try {
       r = await appeler('suivre_reservation', { p_jeton: suivi.jeton });
     } catch {
+      if (etat !== 'suivi') return;
       V().titre('Pas de', 'connexion.');
       setTimeout(() => { ouvrirFiche(el('h2', {}, 'Votre envoi est bien parti'), el('p', {}, 'Il n’a pas pu être relu pour le moment.'), choix(bouton('Réessayer', () => { fermerFiche(); void suivreReservation(); }, 'fort'))); fermable(() => setTimeout(menu, 350)); etat = 'suivi'; }, 400);
       return;
     }
+    // Le client est parti ailleurs pendant la lecture (autre trajet, autre réservation) : on ne touche à rien.
+    if (etat !== 'suivi' || lireSuivi()?.jeton !== suivi.jeton) return;
     // Effacée par le chauffeur, trop ancienne, ou trajet passé depuis plus de trois heures : on repart de zéro.
     if (!r || r.statut === 'sans_suite' || new Date(r.moment).getTime() < Date.now() - 3 * 3600000) {
       // Le trajet est passé : son bon reste retrouvable depuis l'accueil.
       if (r && r.statut === 'finalisee') ajouterBon(suivi.jeton);
-      garderSuivi(null); statutVu = ''; menu(); return;
+      oublierSuivi(suivi.jeton); statutVu = ''; menu(); return;
     }
     // Pendant une proposition, aucun prix n'est encore convenu : le résumé n'en porte pas.
     const enProposition = ['proposee', 'contre', 'refusee'].includes(r.statut);
     const resume = el('p', { class: 'resume' }, `${r.quand[0].toUpperCase()}${r.quand.slice(1)} · ${court(r.depart)} vers ${court(r.arrivee)}${enProposition ? '' : ` · ${r.prix} €`}`);
+    // Ce qui nomme cette réservation dans la liste de l'accueil, quand il y en a plusieurs.
+    const nomme = `${r.quand[0].toUpperCase()}${r.quand.slice(1)} · ${bref(r.arrivee)}`;
+    if (suivi.resume !== nomme) noterSuivi(suivi.jeton, { resume: nomme });
+    // Réserver un autre trajet reste possible à tout moment, même avant la finalisation de celui-ci.
+    const autreTrajet = (classe) => (chauffeur.reservation ? bouton('Réserver un autre trajet', () => { clearTimeout(veille); arreterJeu(); fermerFiche(); setTimeout(lancerTrajet, 350); }, classe) : null);
     /** Le client répond au chauffeur (K7) : oui = il réserve à ce prix ; non = rien n'est réservé. */
     const repondre = async (oui) => {
       clearTimeout(veille);
@@ -1154,15 +1357,17 @@
       }
       delete fiche.dataset.suivi;
       if (oui) { void suivreReservation(); return; }
-      garderSuivi(null); statutVu = ''; fermerFiche(); V().eteindre(); setTimeout(menu, 350);
+      oublierSuivi(suivi.jeton); statutVu = ''; fermerFiche(); V().eteindre(); setTimeout(menu, 350);
     };
     const appelerChauffeur = chauffeur.telephone ? el('a', { class: 'bouton', href: 'tel:' + chauffeur.telephone }, `Appeler ${chauffeur.nom}`) : null;
-    // Refermer la feuille ramène à l'accueil, d'où « Voir ma réservation » la rouvre.
-    const versAccueil = () => { clearTimeout(veille); setTimeout(menu, 350); };
+    // Refermer la feuille ramène à l'accueil, d'où « Ma réservation » la rouvre.
+    const versAccueil = () => { clearTimeout(veille); arreterJeu(); setTimeout(menu, 350); };
     // `conduire` : la feuille reste petite et la ville sert à conduire ; la toucher ne referme donc rien.
     let contenu, fermeture = versAccueil, conduire = false;
-    guide.textContent = '';
+    // La phrase du jeu (consigne, puis score) reste pendant les relectures.
+    if (!partie) guide.textContent = '';
     if (r.statut === 'finalisee') {
+      arreterJeu();
       // La finalisation arrive sous les yeux du client : deux appels de phares, puis toute la ville s'allume.
       const enDirect = statutVu !== '' && statutVu !== 'finalisee';
       if (enDirect && !calme.matches) { V().saluer(); setTimeout(() => { if (etat === 'suivi') V().toutAllumer(); }, 900); } else V().toutAllumer();
@@ -1172,7 +1377,7 @@
       const dejaVue = auRetour;
       if (dejaVue) V().titre(`${SALUT}${qui}.`, compteARebours(r));
       else V().titre(`À ${r.quand.split(' ')[0]}${qui}.`, `${chauffeur.nom} sera là.`);
-      if (suivi.vue !== true) { garderSuivi(null); garderSuivi({ ...suivi, vue: true }); }
+      if (suivi.vue !== true) noterSuivi(suivi.jeton, { vue: true });
       contenu = [el('h2', {}, 'Réservation finalisée'), resume,
         r.voiture ? el('p', { class: 'voiture' }, el('small', {}, 'Votre voiture'), r.voiture, r.plaque ? el('span', { class: 'immat' }, r.plaque) : null) : null,
         trajetsFaits(r.rang),
@@ -1180,26 +1385,28 @@
         choix(r.bon ? bouton('Mon bon de commande', () => { clearTimeout(veille); void voirBon(suivi.jeton, () => void suivreReservation()); }, 'fort') : null,
           // Au retour du client, le calendrier a déjà été proposé : il laisse la place.
           dejaVue ? null : bouton('Ajouter à mon calendrier', () => calendrier(r), r.bon ? undefined : 'fort'), appelerChauffeur,
-          chauffeur.reservation ? bouton('Réserver un autre trajet', () => { clearTimeout(veille); fermerFiche(); setTimeout(lancerTrajet, 350); }, dejaVue && !r.bon ? 'fort' : undefined) : null)];
+          autreTrajet(dejaVue && !r.bon ? 'fort' : undefined))];
       // Relue de temps en temps : si le chauffeur ne peut finalement plus l'assurer, le client le voit.
       veille = setTimeout(() => { if (etat === 'suivi' && !document.hidden) void suivreReservation(); }, 60000);
     } else if (r.statut === 'indisponible') {
+      arreterJeu();
       V().eteindre();
       V().titre(`Désolé${qui}.`, 'Ce moment est pris.');
       contenu = [el('h2', {}, `${chauffeur.nom} ne peut pas assurer ce trajet`), resume,
         el('p', {}, 'Rien n’est réservé. Choisissez un autre moment, ou appelez-le.'),
-        choix(bouton('Choisir un autre moment', () => { garderSuivi(null); statutVu = ''; fermerFiche(); setTimeout(lancerTrajet, 350); }, 'fort'), appelerChauffeur)];
+        choix(bouton('Choisir un autre moment', () => { oublierSuivi(suivi.jeton); statutVu = ''; fermerFiche(); setTimeout(lancerTrajet, 350); }, 'fort'), appelerChauffeur)];
     } else if (r.statut === 'proposee') {
       // Sa proposition est chez le chauffeur. Rien n'est réservé tant qu'il n'a pas répondu.
       V().eteindre();
       V().titre(`C’est envoyé${qui}.`, `${chauffeur.nom} vous répond.`);
       conduire = true;
-      if (!calme.matches) guide.textContent = 'Faites un tour dans Paris : la voiture suit votre doigt.';
       contenu = [el('h2', {}, `Votre proposition : ${r.propose} €`), resume,
         el('p', {}, `La réponse de ${chauffeur.nom} arrive ici. Rien n’est réservé pour l’instant.`),
-        !installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { clearTimeout(veille); fermerFiche(); setTimeout(installer, 350); }, 'lien') : null];
+        autreTrajet('lien'),
+        !installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { clearTimeout(veille); arreterJeu(); fermerFiche(); setTimeout(installer, 350); }, 'lien') : null];
       veille = setTimeout(() => { if (etat === 'suivi' && !document.hidden) void suivreReservation(); }, 20000);
     } else if (r.statut === 'contre') {
+      arreterJeu();
       // Le chauffeur propose un prix entre les deux : un oui réserve tout de suite, un non ne réserve rien.
       V().titre(`${chauffeur.nom} vous propose`, `${r.contre} €.`);
       fermeture = null;   // une réponse est attendue : oui ou non
@@ -1207,6 +1414,7 @@
         el('p', {}, `Vous aviez proposé ${r.propose} €. À ${r.contre} €, votre réservation est finalisée tout de suite.`),
         choix(bouton(`Réserver à ${r.contre} €`, () => void repondre(true), 'fort'), bouton('Non merci', () => void repondre(false)), appelerChauffeur)];
     } else if (r.statut === 'refusee') {
+      arreterJeu();
       // Le chauffeur garde son prix : le client peut encore réserver à ce prix, en un geste.
       V().titre(`Le prix de ${chauffeur.nom} :`, `${r.prix} €.`);
       fermeture = null;   // une réponse est attendue : oui ou non
@@ -1219,24 +1427,27 @@
       conduire = true;
       V().eteindre();
       V().titre(`C’est noté${qui}.`, 'Dernière étape.');
-      if (!calme.matches) guide.textContent = 'Faites un tour dans Paris : la voiture suit votre doigt.';
       contenu = [el('h2', {}, 'Réservation enregistrée'), resume,
         el('p', {}, `${chauffeur.nom} finalise votre réservation. Votre confirmation arrive ici.`),
-        !installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { clearTimeout(veille); fermerFiche(); setTimeout(installer, 350); }, 'lien') : null];
+        autreTrajet('lien'),
+        !installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { clearTimeout(veille); arreterJeu(); fermerFiche(); setTimeout(installer, 350); }, 'lien') : null];
       // On relit toutes les 20 secondes tant que la page est regardée.
       veille = setTimeout(() => { if (etat === 'suivi' && !document.hidden) void suivreReservation(); }, 20000);
     }
     // Une relecture qui ne change rien ne rejoue pas la feuille.
     statutVu = r.statut;
-    const signature = r.statut + r.quand + (r.bon ? 'b' : '') + (r.rang ?? '');
+    const signature = suivi.jeton + r.statut + r.quand + (r.bon ? 'b' : '') + (r.rang ?? '');
     if (fiche.dataset.suivi === signature && fiche.classList.contains('ouverte')) { etat = 'suivi'; return; }
     setTimeout(() => {
+      if (etat !== 'suivi') return;   // le client est parti ailleurs pendant la lecture
       ouvrirFiche(contenu); fiche.dataset.suivi = signature;
       // La feuille s'arrête sous le titre (« À samedi, Léa. Sam sera là. ») : il reste lisible, le reste défile.
       fiche.style.setProperty('--sous', Math.round(document.querySelector('main').getBoundingClientRect().bottom) + 'px');
       fiche.classList.add('sous'); fiche.scrollTop = 0;
       if (fermeture) fermable(fermeture, !conduire);
       etat = 'suivi';
+      // Pendant que le chauffeur finalise : le jeu « Allumez Paris » remplace la simple promenade.
+      if (conduire) setTimeout(() => { if (etat === 'suivi') proposerJeu(); }, 450);
     }, fiche.classList.contains('ouverte') ? 0 : 600);
   }
   /** « 06 12 34 56 78 » : un numéro français se lit par paires ; les autres restent tels quels. */
@@ -1343,7 +1554,7 @@
       if (r && new Date(r.moment).getTime() >= Date.now() - 3 * 3600000) {
         // Cette réservation passe en dernier (c'est elle qu'on montre), même si le téléphone la suivait déjà.
         const connu = lesSuivis().find((s) => s.jeton === cle);
-        try { localStorage.setItem(CLE_SUIVI, JSON.stringify([...lesSuivis().filter((s) => s.jeton !== cle), connu ?? { jeton: cle, prenom: '' }].slice(-5))); } catch { /* navigation privée */ }
+        garderSuivi(connu ?? { jeton: cle, prenom: '' });
         void suivreReservation(); return;
       }
       if (r && r.statut === 'finalisee') { ajouterBon(cle); V().titre('Votre bon', 'de commande.'); void voirBon(cle, menu); return; }
@@ -1374,6 +1585,7 @@
     if (finDuMoment) finDuMoment(false);
     oterTrace();
     V().oterPoint();
+    if (etat === 'menu') poserAppat();
     if (etat === 'trajet') allumes.forEach((oui, i) => { if (oui) { const q = quartier(i); V().lumiere('trajet' + i, q.x, q.y, true); } });
   }
   addEventListener('resize', () => setTimeout(replacer, 200));

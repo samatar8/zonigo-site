@@ -49,11 +49,9 @@ html.jour button.mode .lune { display:block; }
 
 h1 { margin:0; font-size:clamp(2rem, 9.6vw, 3.1rem); line-height:1.04; letter-spacing:-.02em; overflow-wrap:anywhere; }
 h1 .jaune { color:#FFC454; display:block; }
-/* Ville toute allumée (fin d'un parcours) : un voile sombre derrière le titre, sinon il se fond dans les rues claires. */
-main::before { content:''; position:absolute; inset:0 0 -3rem 0; z-index:-1; opacity:0; transition:opacity .6s;
-  background:linear-gradient(rgba(10,15,30,.86), rgba(10,15,30,.74) 68%, rgba(10,15,30,0)); }
-body.allumee main::before { opacity:1; }
-@media (prefers-reduced-motion: reduce) { main::before { transition:none; } }
+/* Le titre reste lisible sur la ville allumée grâce à une ombre fine autour des lettres : plus de voile
+   derrière lui, on voit la carte partout (retour de Sam, 26/12). */
+h1, #guide, .nom { text-shadow:0 0 3px #0A0F1E, 0 0 12px rgba(10,15,30,.95), 0 2px 0 rgba(10,15,30,.85); }
 #guide { margin:.7rem 0 0; font-size:1rem; line-height:1.35; color:#B9C3EA; max-width:19rem; }
 .objet { display:inline-block; will-change:transform; }
 
@@ -201,7 +199,7 @@ button.poignee:focus-visible { outline-offset:-6px; }
 
 /* ---------- Mode jour (réglage du téléphone ou bouton de la page) : mêmes formes, couleurs claires ---------- */
 html.jour { color-scheme:light; }
-html.jour, html.jour body { background:#EEF1FB; }
+html.jour, html.jour body { background:#FBF5E9; }
 html.jour body { color:#0A0F1E; }
 html.jour .marque { color:#0A0F1E; }
 html.jour .nom small, html.jour #guide, html.jour #pied, html.jour #pied a { color:#3F4A75; }
@@ -209,7 +207,7 @@ html.jour h1 .jaune, html.jour .etape b, html.jour .puces.badges span, html.jour
 html.jour .puces.badges span { border-color:#8A5200; }
 html.jour button.mode { background:rgba(255,255,255,.92); border-color:#7C88B8; }
 html.jour button.mode svg { stroke:#8A5200; }
-html.jour main::before { background:linear-gradient(rgba(238,241,251,.9), rgba(238,241,251,.78) 68%, rgba(238,241,251,0)); }
+html.jour h1, html.jour #guide, html.jour .nom { text-shadow:0 0 3px #fff, 0 0 12px rgba(255,255,255,.95), 0 2px 0 rgba(255,255,255,.9); }
 html.jour #fiche { background:rgba(255,255,255,.96); border-color:#AEB9DE; }
 html.jour #fiche h2, html.jour dl.recap dd, html.jour ol.pas b, html.jour .mot blockquote { color:#0A0F1E; }
 html.jour #fiche p, html.jour #fiche h2.discret, html.jour .etape, html.jour .declare, html.jour dl.recap dt, html.jour ol.pas, html.jour .ligne small, html.jour .voiture small, html.jour .mot figcaption, html.jour .lieux button span, html.jour button.lien { color:#3F4A75; }
@@ -241,3 +239,40 @@ html.jour #etiquette, html.jour .repere { background:rgba(255,255,255,.94); }
 html.jour .repere { color:#0A0F1E; }
 html.jour .sceau.photo { background:#E1E7FA; }
 html.jour button:focus-visible, html.jour input:focus-visible, html.jour a:focus-visible { outline-color:#8A5200; }
+
+/* ---------- Retours du 26/12 : plusieurs réservations, jeu « Allumez Paris », cadeau dans la ville ---------- */
+
+/* Le nombre de réservations, dans le bouton de l'accueil. */
+button small.compte { display:inline-block; margin-left:.45rem; min-width:1.5rem; padding:0 .4rem; border-radius:99px; background:#FFC454; color:#0A0F1E; font-size:.85rem; line-height:1.5rem; }
+
+/* Le jeu : un affichage de borne d'arcade (lettres à chasse fixe, jaune ombré de rouge). */
+#jeu { margin:.7rem 0 0; max-width:21rem; pointer-events:none; }
+.hud { display:grid; grid-template-columns:repeat(3, 1fr); border:2px solid #FFC454; background:rgba(10,15,30,.86); padding:.35rem .55rem; font-family:ui-monospace, "SF Mono", Menlo, "Courier New", monospace; font-weight:900; letter-spacing:.06em; text-transform:uppercase; }
+.hud span { display:block; font-size:.7rem; color:#EEF1FB; letter-spacing:.12em; }
+.hud b { font-size:1.15rem; color:#FFC454; text-shadow:2px 2px 0 #B3261E; white-space:nowrap; }
+.hud div:nth-child(2) { text-align:center; } .hud div:nth-child(3) { text-align:right; }
+.jauge { height:12px; margin-top:.3rem; border:2px solid #FFC454; background:rgba(10,15,30,.86); }
+.jauge i { display:block; height:100%; width:0; background:repeating-linear-gradient(90deg, #FFC454 0 8px, transparent 8px 10px); transition:width .2s linear; }
+#jeu.fini .hud b { animation:clignote .5s steps(2) 4; }
+@keyframes clignote { 50% { opacity:.25; } }
+#jeu button.lien { pointer-events:auto; width:auto; min-height:44px; padding:0 .2rem; color:#FFC454; text-shadow:0 0 3px #0A0F1E, 0 0 10px #0A0F1E; }
+
+/* Le cadeau à gagner, dans la ville : il rebondit deux fois, puis attend. */
+#appat { pointer-events:auto; width:auto; min-height:44px; padding:.3rem .2rem; border:0; background:none; display:flex; flex-direction:column; align-items:center; gap:.1rem; }
+.pose:not(.la) #appat { pointer-events:none; }
+#appat .cadeau { margin:0; filter:drop-shadow(0 0 14px rgba(255,196,84,.75)); }
+.pose.la #appat .cadeau { animation:rebond .7s .45s cubic-bezier(.3,1.5,.5,1) 2; }
+@keyframes rebond { 40% { transform:translateY(-18px) scale(1.06); } }
+#appatMot { padding:.2rem .7rem; border-radius:99px; background:rgba(10,15,30,.9); color:#FFC454; font-size:.9rem; white-space:nowrap; }
+button.jouer { border-color:#FFC454; color:#FFC454; }
+@media (prefers-reduced-motion: reduce) { .pose.la #appat .cadeau, #jeu.fini .hud b { animation:none; } .jauge i { transition:none; } }
+
+html.jour .hud, html.jour .jauge { background:rgba(255,255,255,.94); border-color:#8A5200; }
+html.jour .hud span { color:#1B2550; }
+html.jour .hud b { color:#8A5200; text-shadow:2px 2px 0 #FFD98A; }
+html.jour .jauge i { background:repeating-linear-gradient(90deg, #D08A12 0 8px, transparent 8px 10px); }
+html.jour #jeu button.lien, html.jour button.jouer { color:#8A5200; text-shadow:0 0 3px #fff, 0 0 10px #fff; }
+html.jour button.jouer { border-color:#8A5200; text-shadow:none; }
+html.jour #appatMot { background:rgba(255,255,255,.94); color:#8A5200; }
+/* « Débloquer mon cadeau sans jouer » : hors de l'écran, mais bien visible dès que le clavier s'y arrête. */
+#jeu button.sans:not(:focus-visible) { position:absolute; width:1px; min-height:0; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); }

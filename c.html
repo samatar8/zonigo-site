@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://fmbbmvmkrtfrdrekoggk.supabase.co; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="/media/logo.png">
-<link rel="stylesheet" href="/client.css?v=20261226-18">
+<link rel="stylesheet" href="/client.css?v=20261226-21">
 <!-- Page du client d'un chauffeur (décision K1 du 25/12/2026) : zonigo.fr/c?k=<code>, ouverte par le QR code
      du chauffeur. Le CHAUFFEUR est en avant (son nom, son véhicule) ; ZoniGo ne signe qu'en bas.
      Le client peut réserver un trajet et voit son prix tout de suite (K4 : tout sur une feuille, la ville s'anime toute seule pendant qu'il écrit),
@@ -29,6 +29,14 @@
   </div>
   <h1 id="titre">Un instant…</h1>
   <p id="guide"></p>
+  <!-- Le jeu « Allumez Paris » : un affichage de borne d'arcade. Les chiffres bougent sans cesse : ils ne sont
+       pas lus un à un, le résultat est dit dans la phrase au-dessus. -->
+  <div id="jeu" hidden>
+    <div class="hud" aria-hidden="true"><div><span>Rues</span><b id="jeuRues">0 %</b></div><div><span>Temps</span><b id="jeuTemps">0:30</b></div><div><span>Record</span><b id="jeuRecord">—</b></div></div>
+    <div class="jauge" aria-hidden="true"><i id="jeuJauge"></i></div>
+    <button type="button" class="lien" id="jeuBouton" hidden>Rejouer</button>
+    <button type="button" class="lien sans" id="jeuSans" hidden>Débloquer mon cadeau sans jouer</button>
+  </div>
 </main>
 <div id="avis" role="group" aria-label="Ce que vous avez apprécié">
   <div class="pose"><button class="plaque objet" type="button" aria-pressed="false" data-id="conduite" data-m="Même conduite">La conduite</button></div>
@@ -39,10 +47,13 @@
 </div>
 <!-- Les deux bouts du trajet, nommés dans la ville pendant que le prix arrive (K8). -->
 <span class="repere" id="repereA" aria-hidden="true"></span><span class="repere" id="repereB" aria-hidden="true"></span>
+<!-- Le cadeau de bienvenue à gagner, posé dans la ville à l'accueil. -->
+<div class="pose" id="poseAppat"><button id="appat" type="button" hidden><span class="cadeau" aria-hidden="true"><i></i><b></b></span><span id="appatMot"></span></button></div>
 <div class="pose" id="poseEtiquette"><button id="etiquette" type="button">Par ici</button></div>
 <div id="fiche" role="dialog" aria-live="polite"></div>
 <div id="pied"><img src="/media/logo.png" alt="">Propulsé par ZoniGo · <a href="/confidentialite#clients">Confidentialité</a></div>
-<script src="/client.js?v=20261226-18"></script>
-<script src="/ville-client.js?v=20261226-18"></script>
+<script src="/client.js?v=20261226-21"></script>
+<script src="/ville-client.js?v=20261226-21"></script>
+<script src="/carte-client.js?v=20261226-21"></script>
 </body>
 </html>
