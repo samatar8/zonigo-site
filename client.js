@@ -20,6 +20,11 @@
  *
  * Les listes ci-dessous doivent rester identiques à src/utils/pageClient.ts et à la migration
  * 20261225120000_pages_clients.sql (vérifié par tests/pageClient.test.ts).
+ *
+ * Deux façons d'arriver ici (décision L1 du 27/12/2026) : l'ancien lien `zonigo.fr/c?k=<code>`, qui
+ * reste celui des QR codes déjà imprimés, et le lien au nom du chauffeur, `sam.zonigo.fr`. Dans le
+ * second cas, on demande d'abord au serveur le code de la page (`code_page_par_lien`), puis tout se
+ * passe comme avant. La règle de lecture du nom suit src/utils/lienPage.ts.
  */
 (() => {
   const BASE = 'https://fmbbmvmkrtfrdrekoggk.supabase.co';
@@ -69,7 +74,28 @@
   });
   // Le téléphone passe en clair ou en sombre pendant la visite : la page suit, sauf si le client a choisi lui-même.
   reglageClair.addEventListener?.('change', () => { if (modeChoisi() === null) { clair = reglageClair.matches; poserMode(); eclairerAccueil(); } });
-  const code = (adresse.get('k') ?? '').trim().toLowerCase();
+  // `let` : avec un lien au nom du chauffeur, le code n'est connu qu'après la réponse du serveur.
+  let code = (adresse.get('k') ?? '').trim().toLowerCase();
+  /**
+   * « sam.zonigo.fr » → « sam » ; null sur zonigo.fr, www.zonigo.fr ou un autre site. Les mots
+   * réservés (voir src/utils/lienPage.ts) ne sont pas recopiés ici : le serveur ne leur trouve aucune page.
+   */
+  function nomDansAdresse(hote) {
+    const h = hote.toLowerCase(), fin = '.zonigo.fr';
+    if (!h.endsWith(fin)) return null;
+    const nom = h.slice(0, -fin.length);
+    return nom.length >= 3 && nom.length <= 30 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(nom) && nom !== 'www' ? nom : null;
+  }
+  // Sur une adresse au nom d'un chauffeur, c'est le nom qui décide : un « k » ajouté à la main est
+  // ignoré (sinon sam.zonigo.fr/?k=… pourrait montrer la page d'un autre).
+  const nomChauffeur = nomDansAdresse(location.hostname);
+  if (nomChauffeur) code = '';
+  /**
+   * L'adresse de cette page, à remettre dans la barre ou à partager. Arrivé par le nom du chauffeur,
+   * on garde son nom (jamais le code) ; sinon le code, comme avant. `suite` : « r=1 », « b=<clé> »…
+   */
+  const adressePage = (suite = '') =>
+    nomChauffeur ? `${location.pathname}${suite ? `?${suite}` : ''}` : `${location.pathname}?k=${encodeURIComponent(code)}${suite ? `&${suite}` : ''}`;
   // « r » : la page a été gardée sur l'écran d'accueil, le client revient voir son chauffeur.
   const revient = adresse.get('r') === '1';
 
@@ -195,11 +221,11 @@
   // Le cadeau de bienvenue (K5) : débloqué à la fin de l'avis ou par l'un des trois jeux (Sam, 26/12),
   // si le chauffeur en offre un. Un seul cadeau, quel que soit le chemin. Le téléphone
   // s'en souvient jusqu'à la première réservation ; c'est le serveur qui l'applique, une fois par numéro.
-  const CLE_CADEAU = 'zonigo.cadeau.' + code;
-  const aCadeau = () => { try { return localStorage.getItem(CLE_CADEAU) === '1' && chauffeur.cadeau > 0; } catch { return false; } };
+  const CLE_CADEAU = () => 'zonigo.cadeau.' + code;
+  const aCadeau = () => { try { return localStorage.getItem(CLE_CADEAU()) === '1' && chauffeur.cadeau > 0; } catch { return false; } };
   /** Le cadeau a déjà servi sur ce téléphone : on ne le repromet pas. */
-  const cadeauServi = () => { try { return localStorage.getItem(CLE_CADEAU) === '0'; } catch { return false; } };
-  const garderCadeau = (oui) => { try { localStorage.setItem(CLE_CADEAU, oui ? '1' : '0'); } catch { /* navigation privée */ } };
+  const cadeauServi = () => { try { return localStorage.getItem(CLE_CADEAU()) === '0'; } catch { return false; } };
+  const garderCadeau = (oui) => { try { localStorage.setItem(CLE_CADEAU(), oui ? '1' : '0'); } catch { /* navigation privée */ } };
   /** Ce client peut-il encore gagner le cadeau ? Pas s'il l'a déjà (gagné ou servi), ni s'il a déjà réservé ici. */
   const cadeauAGagner = () => chauffeur.cadeau > 0 && chauffeur.reservation === true && !cadeauServi() && !aCadeau() && !lesSuivis().length && !lesBons().length;
 
@@ -502,7 +528,7 @@
   /** Il n'y a pas d'app pour le client : la page s'ajoute à l'écran d'accueil, à l'initiale du chauffeur. */
   function installer() {
     // L'icône gardée rouvrira la page en mode « je reviens voir mon chauffeur ».
-    try { history.replaceState(null, '', `${location.pathname}?k=${encodeURIComponent(code)}&r=1`); } catch { /* adresse inchangée */ }
+    try { history.replaceState(null, '', adressePage('r=1')); } catch { /* adresse inchangée */ }
     const pomme = /iPhone|iPad|iPod/.test(navigator.userAgent);
     V().titre(`${chauffeur.nom},`, 'à portée de main.');
     guide.textContent = 'Sa page devient une icône sur votre téléphone.';
@@ -751,15 +777,15 @@
 
   // La clé de suivi de la réservation reste sur le téléphone du client (et nulle part ailleurs chez lui) :
   // c'est elle qui lui permet de retrouver sa réservation en rouvrant la page, sans compte.
-  const CLE_SUIVI = 'zonigo.reservation.' + code;
+  const CLE_SUIVI = () => 'zonigo.reservation.' + code;
   // Plusieurs réservations peuvent se suivre (cinq au plus). Le client peut en faire une autre sans
   // attendre que la première soit finalisée (retour de Sam, 26/12) : l'accueil les liste toutes.
   // `courant` : la clé de celle que la page montre ; sans elle, c'est la dernière faite.
   let courant = null;
-  const lesSuivis = () => { try { const s = JSON.parse(localStorage.getItem(CLE_SUIVI) ?? '[]'); return Array.isArray(s) ? s.filter((x) => x && typeof x.jeton === 'string') : []; } catch { return []; } };
+  const lesSuivis = () => { try { const s = JSON.parse(localStorage.getItem(CLE_SUIVI()) ?? '[]'); return Array.isArray(s) ? s.filter((x) => x && typeof x.jeton === 'string') : []; } catch { return []; } };
   const lireSuivi = () => { const tous = lesSuivis(); return tous.find((x) => x.jeton === courant) ?? tous.at(-1) ?? null; };
   const ecrireSuivis = (tous) => {
-    try { if (tous.length) localStorage.setItem(CLE_SUIVI, JSON.stringify(tous.slice(-5))); else localStorage.removeItem(CLE_SUIVI); } catch { /* navigation privée : on continue sans mémoire */ }
+    try { if (tous.length) localStorage.setItem(CLE_SUIVI(), JSON.stringify(tous.slice(-5))); else localStorage.removeItem(CLE_SUIVI()); } catch { /* navigation privée : on continue sans mémoire */ }
   };
   /** Garde une réservation, qui devient celle qu'on montre. */
   const garderSuivi = (s) => { ecrireSuivis([...lesSuivis().filter((x) => x.jeton !== s.jeton), s]); courant = s.jeton; };
@@ -771,9 +797,9 @@
   // Les réservations passées (K6) : la page ne les suit plus, mais garde leur clé pour que le client
   // retrouve son bon de commande. Cinq au plus. Une clé n'est jamais oubliée sur une réponse vide : le bon
   // peut simplement ne pas être encore établi (le chauffeur n'a pas fini d'écrire son identité).
-  const CLE_BONS = 'zonigo.bons.' + code;
-  const lesBons = () => { try { const s = JSON.parse(localStorage.getItem(CLE_BONS) ?? '[]'); return Array.isArray(s) ? s.filter((j) => typeof j === 'string') : []; } catch { return []; } };
-  const garderBons = (liste) => { try { if (liste.length) localStorage.setItem(CLE_BONS, JSON.stringify(liste.slice(-5))); else localStorage.removeItem(CLE_BONS); } catch { /* navigation privée */ } };
+  const CLE_BONS = () => 'zonigo.bons.' + code;
+  const lesBons = () => { try { const s = JSON.parse(localStorage.getItem(CLE_BONS()) ?? '[]'); return Array.isArray(s) ? s.filter((j) => typeof j === 'string') : []; } catch { return []; } };
+  const garderBons = (liste) => { try { if (liste.length) localStorage.setItem(CLE_BONS(), JSON.stringify(liste.slice(-5))); else localStorage.removeItem(CLE_BONS()); } catch { /* navigation privée */ } };
   const ajouterBon = (jeton) => garderBons([...lesBons().filter((j) => j !== jeton), jeton]);
 
   /**
@@ -1628,7 +1654,7 @@
       return;
     }
     const ligne = (nom, ...valeurs) => el('div', {}, el('small', {}, nom), valeurs.filter(Boolean).map((v) => el('span', {}, v)));
-    const lien = `${location.origin}${location.pathname}?k=${encodeURIComponent(code)}&b=${encodeURIComponent(jeton)}`;
+    const lien = `${location.origin}${adressePage(`b=${encodeURIComponent(jeton)}`)}`;
     const partager = navigator.share
       ? bouton('Partager', () => { navigator.share({ title: `Bon de commande ${b.numero}`, text: `Ma réservation avec ${b.chauffeur}, ${b.quand}`, url: lien }).catch(() => {}); })
       : null;
@@ -1660,6 +1686,21 @@
   }
 
   async function ouvrir() {
+    // Lien au nom du chauffeur : le serveur dit quelle page c'est (rien si elle n'est plus en ligne).
+    if (nomChauffeur) {
+      let trouve;
+      try {
+        trouve = await appeler('code_page_par_lien', { p_lien: nomChauffeur });
+      } catch {
+        absent('Pas de', 'connexion.', '', true);
+        return;
+      }
+      if (typeof trouve !== 'string') {
+        absent('Cette page', 'n’est plus en ligne.', 'Demandez à votre chauffeur de vous redonner son lien.');
+        return;
+      }
+      code = trouve;
+    }
     if (!/^[a-z0-9]{10}$/.test(code)) {
       absent('Cette page', 'n’existe pas.', 'Demandez à votre chauffeur de vous remontrer son QR code.');
       return;
@@ -1700,7 +1741,7 @@
       let r = null;
       try { r = await appeler('suivre_reservation', { p_jeton: cle }); } catch { /* on retombe sur l'accueil */ }
       // La clé quitte l'adresse une fois lue, sans toucher au reste (« r=1 » reste s'il y était).
-      try { history.replaceState(null, '', `${location.pathname}?k=${encodeURIComponent(code)}${revient ? '&r=1' : ''}`); } catch { /* adresse inchangée */ }
+      try { history.replaceState(null, '', adressePage(revient ? 'r=1' : '')); } catch { /* adresse inchangée */ }
       // Un lien d'un autre chauffeur, ouvert avec le code de celui-ci : on l'ignore.
       if (r && r.code !== code) r = null;
       if (r && new Date(r.moment).getTime() >= Date.now() - 3 * 3600000) {
