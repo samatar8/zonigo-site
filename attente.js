@@ -48,6 +48,31 @@
     };
   }
 
+  // Repères de Paris, en part de la largeur et de la hauteur : l'Étoile au nord, la tour Eiffel juste
+  // au sud, sur la rive gauche. Entre les deux, la Seine monte vers la Concorde puis redescend à l'est.
+  // Sur téléphone, les deux se décalent ensemble vers la gauche, pour rester visibles à côté des boutons.
+  const etoileDeParis = () => ({ x: L * (L < 760 ? 0.2 : 0.3), y: H * 0.2 });
+  const SEINE = [[-0.15, 1.12], [0, 0.98], [0.15, 0.83], [0.3, 0.745], [0.5, 0.715], [0.7, 0.755], [0.88, 0.83], [1, 0.87], [1.15, 0.9]];
+
+  /** Hauteur de la Seine à cet endroit : une courbe douce qui passe par les points de SEINE. */
+  function ySeine(x) {
+    const u = borne(x / L, 0, 1);
+    let i = 1;
+    while (i < SEINE.length - 3 && u > SEINE[i + 1][0]) i++;
+    const pente = (k) => (SEINE[k + 1][1] - SEINE[k - 1][1]) / (SEINE[k + 1][0] - SEINE[k - 1][0]);
+    const [x0, y0] = SEINE[i], [x1, y1] = SEINE[i + 1], d = x1 - x0, t = (u - x0) / d;
+    return H * (y0 * (1 + 2 * t) * (1 - t) ** 2 + pente(i) * d * t * (1 - t) ** 2
+      + y1 * t * t * (3 - 2 * t) + pente(i + 1) * d * t * t * (t - 1));
+  }
+
+  /** Pose la tour Eiffel au sud de la Seine, sous l'Étoile, le sommet sous la berge. */
+  function poserTour() {
+    const x = etoileDeParis().x, h = 95 * taille;
+    // Sur téléphone, elle descend tout en bas pour ne pas passer sous le bouton « Joue »
+    const pied = Math.max(ySeine(x) + 32 * taille + h * 1.07, L < 760 ? H * 0.965 : 0);
+    tour = { x, y: Math.min(pied, H - 8), h };
+  }
+
   /** Dessine la ville, éteinte ou allumée (mêmes rues, autres couleurs). */
   function dessinerVille(lumiere) {
     const c = nouvelleToile(L * ech, H * ech);
@@ -89,14 +114,13 @@
     }
 
     // La Seine, puis les avenues par-dessus (elles font les ponts)
-    const ySeine = (x) => H * 0.8 + Math.sin(x / L * 5.2 + 0.7) * H * 0.055;
     g.lineCap = g.lineJoin = 'round';
     g.beginPath();
     for (let x = -40; x <= L + 40; x += 12) g.lineTo(x, ySeine(x));
     g.lineWidth = 46 * taille; g.strokeStyle = rue; g.stroke();
     g.lineWidth = 36 * taille; g.strokeStyle = lumiere ? '#2A5BD0' : '#101D42'; g.stroke();
 
-    const etoile = { x: L * 0.3, y: H * 0.2 };
+    const etoile = etoileDeParis();
     const avenue = (x1, y1, x2, y2) => {
       g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2);
       g.lineWidth = 13 * taille; g.strokeStyle = rue; g.stroke();
@@ -425,8 +449,7 @@
     taille = borne(Math.min(L, H) / 520, 0.85, 1.35);
     toile.width = Math.round(L * ech); toile.height = Math.round(H * ech);
     toile.style.height = H + 'px';   // le clavier du téléphone peut réduire la page : la ville ne s'écrase pas
-    // Sur téléphone, la tour va en bas à droite pour ne pas passer sous les boutons
-    tour = L < 760 ? { x: L * 0.8, y: H * 0.965, h: 110 * taille } : { x: L * 0.12, y: H * 0.77, h: 125 * taille };
+    poserTour();
     // Safari iPhone limite la mémoire des toiles : vider les anciennes avant d'en créer
     for (const t of [sombre, allumee, masque, calque]) if (t) t.width = t.height = 0;
     sombre = dessinerVille(false); allumee = dessinerVille(true);
