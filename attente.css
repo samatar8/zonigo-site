@@ -1,0 +1,102 @@
+/* Apparence de la page d'attente (index.html, rejoindre.html, invitation.html). Après un changement, changer son « ?v= ». */
+@font-face { font-family:Jakarta; font-weight:800; font-display:swap; src:url(/theme/jakarta-800.ttf) format("truetype"); }
+@font-face { font-family:Jakarta; font-weight:600; font-display:swap; src:url(/theme/jakarta-600.ttf) format("truetype"); }
+:root { color-scheme:dark; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html, body { height:100%; margin:0; overflow:hidden; overscroll-behavior:none; background:#0A0F1E; }
+body { color:#EEF1FB; font-family:Jakarta, system-ui, -apple-system, sans-serif; font-weight:800; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-text-size-adjust:100%; }
+button, input { font:inherit; }
+:focus-visible { outline:3px solid #FFC454; outline-offset:3px; }
+
+/* Les lettres du titre et le logo, que la voiture bouscule. Sans « inline-block », une lettre ne peut pas bouger. */
+.objet { display:inline-block; will-change:transform; }
+
+/* La ville : le doigt ou la souris y conduit la voiture */
+#ville { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; -webkit-tap-highlight-color:transparent; }
+
+/* Le contenu laisse passer le doigt vers la ville, sauf sur ce qui se touche. */
+main { position:fixed; inset:0; display:flex; padding:max(1rem, env(safe-area-inset-top)) 1.25rem max(1rem, env(safe-area-inset-bottom)); pointer-events:none; }
+#contenu { width:100%; max-width:25rem; margin:auto; display:flex; flex-direction:column; align-items:center; text-align:center; }
+#contenu > .bloc, #contenu > nav { pointer-events:auto; }
+.marque { display:flex; align-items:center; gap:.6rem; margin:0 0 1.1rem; font-size:1.5rem; color:#82A0FF; }
+.marque img { width:3rem; height:3rem; border-radius:.75rem; }
+h1 { margin:0; font-size:clamp(3.4rem, 17vw, 5rem); line-height:1.02; letter-spacing:-.02em; white-space:nowrap; }
+h1 .jaune { color:#FFC454; display:block; }
+.bloc { width:100%; margin:1.5rem 0 0; }
+
+/* L'e-mail : un champ, un bouton, la seule chose en jaune plein de la page */
+#inscription label { display:block; margin:0 0 .55rem; font-size:1.05rem; }
+.ligne { display:flex; gap:.35rem; padding:.3rem; border:2px solid #6474AD; border-radius:1.15rem; background:#0A0F1E; }
+.ligne:focus-within { border-color:#FFC454; }
+#email { flex:1; min-width:0; min-height:2.9rem; padding:0 .3rem 0 .8rem; border:0; outline:0; background:none; color:#EEF1FB; font-size:1rem; font-weight:600; -webkit-user-select:text; user-select:text; }
+#email::placeholder { color:#A0AACB; opacity:1; }
+.fort, #envoyer { min-height:2.9rem; padding:0 1.05rem; border:0; border-radius:.9rem; background:#FFC454; color:#0A0F1E; font-size:1rem; font-weight:800; white-space:nowrap; cursor:pointer; }
+#envoyer[disabled] { opacity:.65; }
+.piege { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
+#erreur { margin:.5rem 0 0; font-size:.95rem; font-weight:600; color:#FFB199; }
+#erreur:empty { display:none; }
+.invalide .ligne { border-color:#FF7A45; }
+#mention { margin:.5rem 0 0; font-size:.8rem; line-height:1.4; font-weight:600; color:#B9C3EA; }
+#mention a { color:inherit; text-underline-offset:2px; padding:.6rem 0; }
+#merci { padding:.95rem 1.1rem; border:2px solid #FFC454; border-radius:1.15rem; background:#0A0F1E; font-size:1.05rem; line-height:1.35; outline:0; }
+
+/* Lisible aussi quand la ville s'allume derrière, et des lignes de longueur égale */
+#inscription label, #erreur, #mention { text-shadow:0 0 3px #0A0F1E, 0 0 9px #0A0F1E, 0 0 16px #0A0F1E; }
+#erreur, #mention, #merci, #jeuRegle { text-wrap:balance; }
+
+.reseaux { display:flex; align-self:stretch; justify-content:center; gap:.8rem; margin-top:1.4rem; }
+.reseaux a { display:inline-flex; align-items:center; justify-content:center; flex:1; min-width:0; max-width:8.5rem; min-height:3rem; padding:0 .5rem; border:1.5px solid #6474AD; border-radius:1.1rem; background:rgba(10,15,30,.82); color:#EEF1FB; font-size:1rem; text-decoration:none; }
+
+/* Le bouton pour jouer, comme sur la page du client : bleu nuit bordé de jaune. Toutes les six secondes la
+   manette se trémousse et un halo s'élargit ; plus rien une fois qu'on a joué (classe « calme »). */
+#jouer { position:relative; display:flex; align-items:center; gap:.6rem; min-height:3.1rem; margin-top:1.5rem; padding:.3rem 1.1rem .3rem .75rem; border:2px solid #FFC454; border-radius:99px; background:#0A0F1E; color:#fff; text-align:left; pointer-events:auto; cursor:pointer; box-shadow:0 6px 20px rgba(10,15,30,.45), 0 0 18px rgba(255,196,84,.3); }
+#jouer::after { content:''; position:absolute; inset:-2px; border:2px solid #FFC454; border-radius:99px; opacity:0; pointer-events:none; }
+#jouer:active { transform:scale(.97); }
+#jouer svg { width:2.6rem; height:1.65rem; }
+#jouer .corps { fill:#FFC454; } #jouer .croix { fill:none; stroke:#2557D6; stroke-width:4; stroke-linecap:round; } #jouer .point { fill:#2557D6; }
+.mots { display:flex; flex-direction:column; line-height:1.15; } .mots b { font-size:1.1rem; } .mots small { font-size:.82rem; font-weight:600; color:#FFC454; }
+#jouer:not(.calme) svg { animation:tremousse 6s 2.4s infinite; }
+#jouer:not(.calme)::after { animation:halo 6s 2.4s infinite; }
+@keyframes tremousse { 0%, 15%, 100% { transform:none; } 3% { transform:scale(1.14) rotate(-14deg); } 6% { transform:scale(1.14) rotate(12deg); } 9% { transform:scale(1.1) rotate(-8deg); } 12% { transform:scale(1.05) rotate(5deg); } }
+@keyframes halo { 0% { opacity:.75; transform:none; } 16%, 100% { opacity:0; transform:scale(1.16, 1.5); } }
+@media (prefers-reduced-motion: reduce) { #jouer svg, #jouer::after { animation:none !important; } }
+
+/* Le choix du jeu : une feuille en bas de l'écran, la ville reste visible au-dessus */
+dialog:not([open]) { display:none; }   /* vieux iPhone (avant iOS 15.4) : une boîte fermée couvrirait la page */
+#choix { width:calc(100% - 1.6rem); max-width:26rem; max-height:calc(100% - 1.6rem); overflow-y:auto; margin:auto auto max(.8rem, env(safe-area-inset-bottom)); padding:1.2rem 1.1rem .6rem; border:1.5px solid #6474AD; border-radius:1.6rem; background:#0A0F1E; color:#EEF1FB; }
+#choix::backdrop { background:rgba(10,15,30,.45); }
+#choix h2 { margin:0 0 .8rem; font-size:1.35rem; }
+.jeu { display:block; width:100%; min-height:4rem; margin:0 0 .55rem; padding:.55rem .9rem; text-align:left; border:2px solid #6474AD; border-radius:1rem; background:rgba(255,196,84,.06); color:#EEF1FB; cursor:pointer; }
+.jeu b { display:block; font-size:1.1rem; color:#FFC454; } .jeu span { display:block; margin-top:.1rem; font-size:.92rem; font-weight:600; color:#B9C3EA; }
+#fermer { display:block; min-height:2.75rem; margin:0 auto; padding:0 1rem; border:0; background:none; color:#EEF1FB; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+
+/* Écran court (navigateur de TikTok, petit iPhone) : tout reste visible sans défiler */
+@media (max-height:640px) {
+  .marque { margin-bottom:.35rem; font-size:1.15rem; } .marque img { width:1.9rem; height:1.9rem; border-radius:.5rem; }
+  h1 { font-size:clamp(2.4rem, 13vw, 3.2rem); }
+  .bloc { margin-top:.95rem; }
+  .reseaux { margin-top:.9rem; } .reseaux a { min-height:2.75rem; } #jouer { margin-top:1rem; }
+}
+/* Trop court même ainsi (clavier ouvert, téléphone couché) : la page défile, et le doigt ne conduit plus */
+@media (max-height:540px) { main { overflow-y:auto; pointer-events:auto; } }
+@media (min-width:760px) and (min-height:700px) {
+  #contenu { max-width:none; } .bloc { width:27rem; }
+  h1 { font-size:clamp(4.6rem, 9vw, 7.5rem); } h1 .jaune { display:inline; }
+}
+
+/* Une partie, en plein écran */
+#partie { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:0; border:0; background:#0A0F1E; color:#EEF1FB; }
+#partie[open] { display:flex; flex-direction:column; }
+#partie header { display:grid; grid-template-columns:1fr auto; align-items:center; gap:.2rem .8rem; width:100%; max-width:34rem; margin:0 auto; padding:max(.7rem, env(safe-area-inset-top)) 1.1rem .8rem; }
+#jeuNom { margin:0; font-size:1.55rem; line-height:1.1; color:#FFC454; }
+#quitter { min-height:2.75rem; padding:0 .95rem; border:1.5px solid #6474AD; border-radius:.9rem; background:none; color:#EEF1FB; font-size:.95rem; cursor:pointer; }
+#jeuRegle { grid-column:1 / -1; margin:0 0 .5rem; font-size:.95rem; line-height:1.35; font-weight:600; color:#B9C3EA; }
+.hud { grid-column:1 / -1; display:grid; grid-template-columns:repeat(3, 1fr); padding:.35rem .6rem; border:2px solid #FFC454; font-family:ui-monospace, "SF Mono", Menlo, "Courier New", monospace; text-transform:uppercase; }
+.hud span { display:block; font-size:.7rem; letter-spacing:.1em; } .hud b { font-size:1.15rem; color:#FFC454; }
+.hud div:nth-child(2) { text-align:center; } .hud div:nth-child(3) { text-align:right; }
+#jeux { flex:1; min-height:0; width:100%; display:block; border-top:2px solid #FFC454; outline:0; touch-action:none; -webkit-tap-highlight-color:transparent; }
+#bilan { position:absolute; left:1.1rem; right:1.1rem; bottom:max(1.1rem, env(safe-area-inset-bottom)); max-width:25rem; margin:0 auto; padding:1.2rem; display:flex; flex-direction:column; gap:.6rem; border:1.5px solid #6474AD; border-radius:1.4rem; background:#0A0F1E; text-align:center; }
+#bilan h3 { margin:0; font-size:1.5rem; line-height:1.15; outline:0; } #bilan p { margin:0 0 .3rem; font-weight:600; color:#B9C3EA; } #bilan p:empty { display:none; }
+#bilan button:not(.fort) { min-height:2.9rem; border:1.5px solid #6474AD; border-radius:.9rem; background:none; color:#EEF1FB; cursor:pointer; }
+@media (max-height:500px) { #jeuRegle { display:none; } #bilan { bottom:.5rem; padding:.8rem; gap:.4rem; } }

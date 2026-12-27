@@ -4,46 +4,84 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ZoniGo, on arrive bientôt</title>
-<meta name="description" content="ZoniGo arrive bientôt.">
+<meta name="description" content="ZoniGo arrive bientôt. Laisse ton e-mail pour être prévenu de la sortie.">
 <link rel="canonical" href="https://zonigo.fr/">
 <meta name="theme-color" content="#0A0F1E">
 <link rel="icon" href="/media/logo.png">
-<!-- Page d'attente (demande de Sam, 24/12/2026) : le site de présentation est hors ligne jusqu'au
-     lancement sur les stores. Seulement « On arrive bientôt. » et une voiture à conduire (/attente.js),
-     et les deux réseaux, sans phrase de description (choix de Sam). index.html, rejoindre.html et invitation.html sont trois
-     copies exactes : les modifier ensemble. Pour remettre l'ancien site : décision W3 de docs/decisions.md.
-     Restent en ligne sans lien ici : /confidentialite, /mentions-legales, /raccourci (ouvertes par l'app) et /gestion.
-     Aucun cookie, aucune ressource extérieure, sauf le compteur de visites sans cookies (décision W2). Après un changement de attente.js, changer son « ?v= ». -->
-<style>
-  @font-face { font-family:Jakarta; font-weight:800; font-display:swap; src:url(/theme/jakarta-800.ttf) format("truetype"); }
-  :root { color-scheme:dark; }
-  html, body { height:100%; margin:0; overflow:hidden; overscroll-behavior:none; background:#0A0F1E; }
-  body { color:#EEF1FB; font-family:Jakarta, system-ui, -apple-system, sans-serif; font-weight:800; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-text-size-adjust:100%; }
-  /* La ville : le doigt ou la souris y conduit la voiture */
-  #ville { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; -webkit-tap-highlight-color:transparent; }
-  main { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:1.25rem; pointer-events:none; }
-  .marque { display:flex; align-items:center; gap:.7rem; margin:0 0 1.6rem; font-size:1.5rem; color:#82A0FF; }
-  .marque img { width:3rem; height:3rem; border-radius:.75rem; }
-  h1 { margin:0; font-size:clamp(3.4rem, 17vw, 5rem); line-height:1.02; letter-spacing:-.02em; }
-  h1 .jaune { color:#FFC454; display:block; }
-  @media (min-width:760px) { h1 { font-size:clamp(4.6rem, 9.5vw, 8rem); } h1 .jaune { display:inline; } }
-  .reseaux { display:flex; flex-wrap:wrap; justify-content:center; gap:.8rem; margin-top:1.8rem; pointer-events:auto; }
-  .reseaux a { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; min-width:8.5rem; min-height:3rem; padding:0 1.3rem; border:1.5px solid #6474AD; border-radius:1.1rem; background:rgba(10,15,30,.82); color:#EEF1FB; font-size:1rem; text-decoration:none; }
-  .reseaux a:focus-visible { outline:3px solid #FFC454; outline-offset:3px; }
-  .objet { display:inline-block; will-change:transform; }
-</style>
+<!-- Page d'attente (demandes de Sam, 24 et 27/12/2026) : le site de présentation est hors ligne jusqu'au
+     lancement sur les stores. « On arrive bientôt. », une voiture à conduire (/attente.js), un e-mail pour être
+     prévenu, les deux réseaux, et un petit bouton vers les trois mini-jeux (/jeux-client.js, partagés avec la page du client).
+     Le formulaire et l'ouverture des jeux sont dans /attente-inscription.js, l'apparence dans /attente.css.
+     index.html, rejoindre.html et invitation.html sont trois copies exactes : les modifier ensemble.
+     Pour remettre l'ancien site : décision W3 de docs/decisions.md.
+     Aucun cookie, aucune ressource extérieure, sauf la base de ZoniGo : l'e-mail envoyé (décision W4) et le
+     compteur de visites (W2). Après un changement d'un fichier, changer son « ?v= ». -->
+<link rel="stylesheet" href="/attente.css?v=20261227-3">
 </head>
 <body>
 <canvas id="ville" aria-hidden="true"></canvas>
 <main>
+<div id="contenu">
   <p class="marque"><img class="objet" src="/media/logo.png" alt="" draggable="false">ZoniGo</p>
   <h1 id="titre">On arrive <span class="jaune">bientôt.</span></h1>
+
+  <!-- Le bouton s'active quand attente-inscription.js est prêt : sans ça, l'e-mail partirait dans l'adresse de la page. -->
+  <form id="inscription" method="post" class="bloc" novalidate>
+    <label for="email">Sois prévenu le jour de la sortie</label>
+    <div class="ligne">
+      <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="ton@email.fr" aria-describedby="erreur mention" required>
+      <button type="submit" id="envoyer" disabled>Préviens-moi</button>
+    </div>
+    <!-- Piège à robots : invisible pour une personne, un robot le remplit. -->
+    <input class="piege" name="site" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p id="erreur" role="alert"></p>
+    <p id="mention">Ton e-mail sert seulement à t’annoncer la sortie. <a href="/confidentialite#sortie">Confidentialité</a></p>
+  </form>
+  <p id="merci" class="bloc" role="status" tabindex="-1" hidden></p>
+
   <nav class="reseaux" aria-label="Nos réseaux">
     <a href="https://www.tiktok.com/@zonigoapp">TikTok</a>
     <a href="https://www.instagram.com/zonigoapp/">Instagram</a>
   </nav>
+
+  <!-- Le même bouton que sur la page du client : il ouvre le choix du jeu, la ville continue de vivre derrière. -->
+  <button type="button" id="jouer" aria-label="Jouer à un mini-jeu">
+    <svg viewBox="0 0 44 28" aria-hidden="true"><rect class="corps" x="1" y="1" width="42" height="26" rx="13"/><path class="croix" d="M14 8v12M8 14h12"/><circle class="point" cx="29" cy="17" r="2.6"/><circle class="point" cx="35" cy="11" r="2.6"/></svg>
+    <span class="mots"><b>Joue</b><small>3 mini-jeux</small></span>
+  </button>
+</div>
 </main>
-<script src="/attente.js?v=20261224-1345"></script>
-<script src="/compteur.js?v=20261219-1030" defer></script>
+
+<dialog id="choix" aria-labelledby="choixTitre">
+  <h2 id="choixTitre">Choisis ton jeu</h2>
+  <button type="button" class="jeu" data-jeu="express"><b>Chauffeur express</b><span>Change de voie, prends les clients.</span></button>
+  <button type="button" class="jeu" data-jeu="dernier"><b>Dernier client</b><span>Touche les clients avant qu’ils partent.</span></button>
+  <button type="button" class="jeu" data-jeu="creneau"><b>Créneau parfait</b><span>Touche au bon moment pour te garer.</span></button>
+  <button type="button" id="fermer">Fermer</button>
+</dialog>
+
+<!-- Une partie : tout l'écran, par-dessus la page. Le compteur bouge sans cesse, il n'est donc pas lu à voix haute. -->
+<dialog id="partie" aria-labelledby="jeuNom">
+  <header>
+    <h2 id="jeuNom"></h2>
+    <button type="button" id="quitter">Quitter</button>
+    <p id="jeuRegle"></p>
+    <div class="hud" aria-hidden="true"><div><span id="jeuMot">Clients</span><b id="jeuScore">0</b></div><div><span id="jeuMilieuMot">Temps</span><b id="jeuMilieu"></b></div><div><span>Record</span><b id="jeuRecord">—</b></div></div>
+  </header>
+  <canvas id="jeux" tabindex="-1" aria-label="Le jeu en cours. Il se joue au doigt ou au clavier."></canvas>
+  <div id="bilan" hidden>
+    <h3 id="bilanTitre" tabindex="-1"></h3>
+    <p id="bilanMot"></p>
+    <button type="button" id="rejouer" class="fort">Rejouer</button>
+    <button type="button" id="prevenir">Préviens-moi de la sortie</button>
+    <button type="button" id="autreJeu">Choisir un autre jeu</button>
+  </div>
+</dialog>
+
+<noscript><style>#inscription, #jouer { display:none; }</style></noscript>
+<script src="/attente.js?v=20261227-3"></script>
+<script src="/compteur.js?v=20261227-2" defer></script>
+<script src="/attente-inscription.js?v=20261227-2" defer></script>
+<script src="/jeux-client.js?v=20261227-2" defer></script>
 </body>
 </html>

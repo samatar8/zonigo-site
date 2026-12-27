@@ -10,6 +10,9 @@
  *
  * Accessibilité : si le téléphone demande moins d'animations, rien ne bouge tout seul.
  * La touche Échap met en pause. Ce fichier n'envoie et ne garde rien.
+ *
+ * window.__attente sert à attente-inscription.js : `pause(vrai)` arrête la ville pendant une partie,
+ * `feter()` l'allume quand un e-mail est enregistré.
  */
 (() => {
   const toile = document.getElementById('ville');
@@ -183,7 +186,7 @@
       o.rayon = Math.max(b.width, b.height * 0.5) / 2;
     });
     // Textes et boutons : aucun client ne se pose dessus
-    zones = [...document.querySelectorAll('main > *')].map((el) => el.getBoundingClientRect());
+    zones = [...document.querySelectorAll('#contenu > *')].map((el) => el.getBoundingClientRect());
   }
 
   function bougerLettres(dt) {
@@ -320,7 +323,7 @@
     }
     m.restore();
     m.save(); m.scale(MASQUE, MASQUE);
-    for (const o of ondes) rond(o.x, o.y, (60 + o.t * 420) * taille, 0.5 * (1 - o.t));
+    for (const o of ondes) if (o.t > 0) rond(o.x, o.y, (60 + o.t * 420) * taille, 0.5 * (1 - o.t));
     m.restore();
   }
 
@@ -398,6 +401,7 @@
 
     ondes = ondes.filter((o) => (o.t += dt * 1.3) < 1);
     for (const o of ondes) {
+      if (o.t < 0) continue;
       ctx.beginPath(); ctx.arc(o.x, o.y, (14 + o.t * 170) * taille, 0, TAU);
       ctx.strokeStyle = `rgba(255,196,84,${(0.8 * (1 - o.t)).toFixed(3)})`;
       ctx.lineWidth = 3 * (1 - o.t) + 0.5; ctx.stroke();
@@ -420,6 +424,7 @@
     ech = Math.min(devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(3.2e6 / (L * H))));
     taille = borne(Math.min(L, H) / 520, 0.85, 1.35);
     toile.width = Math.round(L * ech); toile.height = Math.round(H * ech);
+    toile.style.height = H + 'px';   // le clavier du téléphone peut réduire la page : la ville ne s'écrase pas
     // Sur téléphone, la tour va en bas à droite pour ne pas passer sous les boutons
     tour = L < 760 ? { x: L * 0.8, y: H * 0.965, h: 110 * taille } : { x: L * 0.12, y: H * 0.77, h: 125 * taille };
     // Safari iPhone limite la mémoire des toiles : vider les anciennes avant d'en créer
@@ -449,6 +454,8 @@
   addEventListener('keydown', (e) => {
     // Avec Alt, Cmd ou Ctrl, la flèche reste un raccourci du navigateur (page précédente…)
     if (e.altKey || e.metaKey || e.ctrlKey) return;
+    // Quand le choix du jeu ou une partie est ouvert, ou dans le champ e-mail, les flèches et Échap ne sont pas pour la voiture
+    if (document.querySelector('dialog[open]') || e.target instanceof HTMLInputElement) return;
     if (e.key === 'Escape') { pause = !pause; if (!pause) lancer(); return; }
     if (e.key.startsWith('Arrow')) { touches.add(e.key); e.preventDefault(); }
   });
@@ -457,7 +464,7 @@
 
   let avantMs = 0;
   function image(ms) {
-    if (pause) return;
+    if (pause || enPartie) return;
     const dt = borne((ms - avantMs) / 1000, 0, 0.04);
     avantMs = ms; temps += dt; scintille = Math.max(0, scintille - dt);
     conduire(dt); bougerLettres(dt); prendreClients(); eclairer(dt); dessiner(dt);
@@ -470,8 +477,34 @@
     boucle = requestAnimationFrame((ms) => { avantMs = ms; image(ms); });
   };
 
+  // Pendant une partie, la ville est cachée : on ne la dessine pas, pour laisser toute la puissance au jeu.
+  let enPartie = false, aRefaire = false;
+  window.__attente = {
+    pause(oui) {
+      if (enPartie === oui) return;
+      enPartie = oui; touches.clear();
+      if (oui) return;
+      if (aRefaire) { aRefaire = false; preparer(); }
+      lancer();
+    },
+    feter() {
+      scintille = 3;
+      if (calme.matches) return;
+      for (let k = 0; k < 5; k++) ondes.push({ x: L * (0.1 + 0.2 * k), y: H * (k % 2 ? 0.25 : 0.8), t: -0.12 * k });
+    },
+  };
+
   let attente = 0;
-  addEventListener('resize', () => { clearTimeout(attente); attente = setTimeout(preparer, 120); });
+  const refaire = () => {
+    // Le clavier du téléphone s'ouvre (même largeur, page plus courte) : ne pas redessiner la ville pour ça
+    if (innerWidth === L && document.activeElement instanceof HTMLInputElement) return;
+    if (enPartie) { aRefaire = true; return; }
+    if (innerWidth !== L || innerHeight !== H) preparer();
+  };
+  const plusTard = () => { clearTimeout(attente); attente = setTimeout(refaire, 120); };
+  addEventListener('resize', plusTard);
+  // Le clavier s'est refermé, ou le téléphone a tourné pendant la saisie
+  addEventListener('focusout', plusTard);
   const police = document.fonts ? document.fonts.load('800 60px Jakarta') : Promise.resolve();
   const demarrer = () => { preparer(); lancer(); };
   police.then(demarrer, demarrer);

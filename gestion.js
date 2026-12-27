@@ -64,6 +64,7 @@ const TRACES = {
   chauffeurs: 'M5 16v-4l2-5h10l2 5v4M3 16h18M7 16v3M17 16v3M6 12h12',
   avis: 'M4 5h16v11H10l-4 4v-4H4z',
   pages: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h3v3h-3zM20 14v6h-6',
+  emails: 'M4 6h16v12H4zM4 7l8 6 8-6',
   utilisation: 'M4 20h16M5 16l4-5 4 3 6-8',
   fonctionnalites: 'M9 18h6M10 21h4M8.5 15C7 13.8 6 12 6 10a6 6 0 1 1 12 0c0 2-1 3.8-2.5 5z',
   couts: 'M17 6.5A6.5 6.5 0 1 0 17 17.5M4 10.5h9M4 13.5h8',
@@ -252,6 +253,7 @@ const RUBRIQUES = [
   ['chauffeurs', 'Chauffeurs', pageChauffeurs, 'Communauté'],
   ['avis', 'Feedbacks et signaux', pageAvis, 'Communauté'],
   ['pages', 'Pages des clients', pagePagesClients, 'Communauté'],
+  ['emails', 'E-mails de la sortie', pageEmails, 'Communauté'],
   ['utilisation', 'Utilisation', pageUtilisation, 'L’app'],
   ['fonctionnalites', 'Fonctionnalités à venir', pageFonctionnalites, 'L’app'],
   ['couts', 'Coûts et offres', pageCouts, 'L’app'],
@@ -693,6 +695,14 @@ async function pagePagesClients() {
     // L'image prend la place du bouton, dans la ligne du chauffeur.
     ici.replaceWith(el('img', { src: `data:image/jpeg;base64,${image}`, alt: `Photo de la page de ${p.pseudo}`, width: '96', height: '96' }));
   };
+  // Le lien au nom du chauffeur (L1) : public, donc relisible ici, et remplaçable s'il est abusif ou
+  // trompeur (bo_lien_page, inscrit au journal). Tout couper : réglage `lien_nom_page_actif`.
+  const remplacerLien = async (p) => {
+    if (!(await demander(`Remplacer le lien de ${p.pseudo} ?`, `Son lien ${p.lien}.zonigo.fr ne marchera plus. Il recevra un lien neutre et pourra en choisir un autre, une fois. Son QR code continue de marcher.`, 'Remplacer'))) return;
+    const nouveau = await faire('bo_lien_page', { p_chauffeur: p.chauffeur_id, p_lien: null });
+    dire(`Le lien de ${p.pseudo} est maintenant ${nouveau}.zonigo.fr.`);
+    await ouvrir('pages');
+  };
   const retirerAccueil = async (p) => {
     if (!(await demander(`Retirer la photo et le mot d’accueil de ${p.pseudo} ?`, 'Sa page reste en ligne, avec la première lettre de son nom. Il pourra en remettre.', 'Retirer'))) return;
     await faire('bo_accueil_client', { p_chauffeur: p.chauffeur_id });
@@ -701,8 +711,9 @@ async function pagePagesClients() {
   };
   return [
     el('p', { class: 'doux' }, 'Les fiches que les chauffeurs montrent à leurs clients. Tu vois le nombre d’avis et de réservations, et si le chauffeur a réglé son propre tarif, pas leur contenu : seul le chauffeur les lit.'),
-    tableau(['Chauffeur', 'Véhicule', 'Photo et mot d’accueil', 'Avis', 'Réservations', 'État', ''], pages.map((p) => [
+    tableau(['Chauffeur', 'Lien', 'Véhicule', 'Photo et mot d’accueil', 'Avis', 'Réservations', 'État', ''], pages.map((p) => [
       nomme(p.pseudo, `@${p.identifiant}, affiché « ${p.nom} »`, `Créée le ${jour(p.cree_le.slice(0, 10))}`),
+      p.lien ? nomme(`${p.lien}.zonigo.fr`, p.lien_change ? 'Choisi par le chauffeur' : 'Proposé par ZoniGo') : 'Pas encore',
       nomme(p.vehicule, [CATEGORIES_PAGE[p.categorie] ?? p.categorie, ENERGIES_PAGE[p.energie] ?? ''].filter(Boolean).join(' ')),
       p.accueil || p.photo
         ? nomme(p.accueil ? `« ${p.accueil} »` : 'Pas de mot', p.photo ? 'Avec une photo' : 'Sans photo')
@@ -713,8 +724,48 @@ async function pagePagesClients() {
       actions(
         p.photo ? bouton('Voir la photo', (b) => voirPhoto(p, b)) : null,
         p.accueil || p.photo ? bouton('Retirer photo et mot', () => retirerAccueil(p).catch((e) => dire(e.message)), 'danger') : null,
+        p.lien ? bouton('Remplacer le lien', () => remplacerLien(p).catch((e) => dire(e.message)), 'danger') : null,
         bouton(p.masquee ? 'Remontrer' : 'Cacher', () => basculer(p).catch((e) => dire(e.message)), p.masquee ? '' : 'danger')),
     ]), 'Aucun chauffeur n’a encore créé sa page.'),
+  ];
+}
+
+// --- E-mails de la sortie (décision W4, 27/12/2026) --------------------------------------------------
+
+/** Les adresses laissées sur la page d'attente. Le tableau en montre 100 ; « Copier » les prend toutes. */
+async function pageEmails() {
+  const r = await faire('bo_emails_sortie');
+  const recherche = chercher('Chercher une adresse');
+  const zone = el('div');
+  const effacer = async (e) => {
+    if (!(await demander('Effacer cette adresse ?', `${e.email} ne sera pas prévenue de la sortie. C’est définitif.`, 'Effacer'))) return;
+    await faire('bo_effacer_email_sortie', { p_email: e.email });
+    dire('L’adresse est effacée.');
+    await ouvrir('emails');
+  };
+  const dessiner = () => {
+    const trouves = r.liste.filter((e) => e.email.includes(recherche.value.trim().toLowerCase()));
+    zone.replaceChildren(
+      tableau(['Adresse', 'Vient de', 'Laissée le', ''], trouves.slice(0, 100).map((e) => [
+        nomme(e.email), SOURCES_SITE[e.source] ?? e.source, quand(e.cree_le),
+        actions(bouton('Effacer', () => effacer(e), 'danger')),
+      ]), r.total ? 'Aucune adresse ne correspond.' : 'Aucune adresse pour l’instant.'),
+      ...(trouves.length > 100 ? [el('p', { class: 'petit doux' }, `Les 100 plus récentes sur ${trouves.length}. Cherche une adresse pour voir les autres.`)] : []));
+  };
+  recherche.addEventListener('input', dessiner);
+  dessiner();
+  const bloc = (valeur, legende) => el('div', {}, el('b', {}, String(valeur)), el('span', { class: 'petit doux' }, legende));
+  const depuis = (s) => r.liste.filter((e) => e.source === s).length;
+  return [
+    el('p', { class: 'doux' }, 'Les adresses laissées sur zonigo.fr pour être prévenu de la sortie. Elles ne servent qu’à ça : c’est ce que la page promet.'),
+    r.active ? null : el('p', { class: 'alerte' }, 'Le formulaire est arrêté dans Réglages : plus aucune adresse n’arrive.'),
+    r.derniere_heure >= r.max_heure * 0.8 ? el('p', { class: 'alerte' }, `${nombre(r.derniere_heure, 'adresse')} en une heure : la limite (${nombre(r.max_heure, 'adresse')}) est proche. Si ce sont de vraies personnes, augmente-la dans Réglages.`) : null,
+    el('div', { class: 'chiffres' }, bloc(r.total, r.total > 1 ? 'adresses' : 'adresse'), bloc(r.aujourdhui, 'aujourd’hui'), bloc(depuis('tiktok'), 'depuis TikTok'), bloc(depuis('instagram'), 'depuis Instagram')),
+    el('div', { class: 'barre' }, recherche, r.total ? bouton('Copier toutes les adresses', async () => {
+      await navigator.clipboard.writeText(r.liste.map((e) => e.email).join('\n'));
+      dire(`${nombre(r.total, 'adresse copiée', 'adresses copiées')}. Si tu écris à tous, mets-les en copie cachée (Cci).`);
+    }) : null),
+    zone,
   ];
 }
 
@@ -1193,8 +1244,8 @@ async function pageSources() {
 
 // --- Réglages ---------------------------------------------------------------------------------------------
 
-const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres'], ['toilettes_', 'Toilettes'], ['activite_', 'Écran verrouillé'], ['analyse_', 'Analyse d’une course'], ['question_', 'Questions entre collègues']];
-const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'analyse_course', 'analyse_encadre_serveur', 'question_collegue_active'];
+const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres'], ['toilettes_', 'Toilettes'], ['activite_', 'Écran verrouillé'], ['analyse_', 'Analyse d’une course'], ['question_', 'Questions entre collègues'], ['emails_', 'E-mails de la sortie']];
+const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'analyse_course', 'analyse_encadre_serveur', 'question_collegue_active', 'emails_sortie_actif'];
 const protege = (r) => /^(conservation_|point_de_vigilance)/.test(r.cle) || typeof r.valeur !== 'number';
 
 async function pageReglages() {
@@ -1236,8 +1287,9 @@ const ACTIONS = {
   chauffeur_suspendu: 'Chauffeur suspendu', chauffeur_banni: 'Chauffeur banni', chauffeur_actif: 'Chauffeur réactivé',
   invitations_donnees: 'Invitation donnée', signal_retire: 'Signal retiré', source_relire: 'Page relue', source_pause: 'Page en pause',
   source_reprendre: 'Page reprise', veille_lancee: 'Passage lancé', reglage: 'Réglage changé', avis_traite: 'Feedback traité',
-  offre_modifiee: 'Offre modifiée', page_client_cachee: 'Page d’un chauffeur cachée', page_client_montree: 'Page d’un chauffeur remontrée',
+  offre_modifiee: 'Offre modifiée', page_client_cachee: 'Page d’un chauffeur cachée', page_client_montree: 'Page d’un chauffeur remontrée', page_client_lien: 'Lien d’un chauffeur remplacé',
   manifestation_publie: 'Manifestation publiée', manifestation_masque: 'Manifestation cachée', manifestation_a_verifier: 'Manifestation remise à vérifier',
+  email_sortie_efface: 'E-mail de la sortie effacé',
   fonctionnalite_ajoutee: 'Idée ajoutée', fonctionnalite_modifiee: 'Fonctionnalité modifiée',
   avis_a_traiter: 'Feedback remis à traiter', compte_supprime_par_chauffeur: 'Compte supprimé par le chauffeur',
 };

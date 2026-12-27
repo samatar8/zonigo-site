@@ -3,7 +3,8 @@
 // Ils se dessinent sur leur propre toile, posée par-dessus la ville. Rien ne part au serveur : le score
 // est rendu à client.js, qui garde le record sur le téléphone.
 //
-// window.__jeux.lancer(nom, toile, { jour, suivre, finir }) démarre un jeu et rend { arreter() }.
+// window.__jeux.lancer(nom, toile, { jour, tu, suivre, finir }) démarre un jeu et rend { arreter() }.
+//   tu : tutoyer (page d'attente, lue par des chauffeurs) ; sinon « vous » (page du client).
 //   suivre({ score, milieu }) : appelé quand un chiffre change (`milieu` : le temps restant ou les essais).
 //   finir(score) : appelé une seule fois, à la fin de la partie.
 (() => {
@@ -107,7 +108,7 @@
       voiture(g, c, x, yAuto, (centre(voie) - x) * 0.012);
       mots(g, c, pops, dt);
       g.restore();
-      if (!j.parti) geste(g, c, j.L, j.H, '← glissez →', j.t);
+      if (!j.parti) geste(g, c, j.L, j.H, j.tu ? '← glisse →' : '← glissez →', j.t);
       j.suivre({ score, milieu: Math.max(0, reste) });
       if (reste <= 0) j.finir(score);
     };
@@ -130,6 +131,13 @@
       let mieux = null, d = 44;
       for (const o of clients) { const k = Math.hypot(o.x - px, o.y - py); if (k < d) { d = k; mieux = o; } }
       if (mieux) cible = mieux;
+    };
+    // Au clavier : Entrée ou Espace envoie la voiture vers le client le plus proche.
+    j.touche = (cle) => {
+      if ((cle !== ' ' && cle !== 'Enter') || !auto) return;
+      j.partir();
+      const loin = (o) => Math.hypot(o.x - auto.x, o.y - auto.y);
+      if (!cible && clients.length) cible = clients.reduce((m, o) => (loin(o) < loin(m) ? o : m));
     };
     j.image = (g, c, dt) => {
       if (!auto) auto = { x: j.L / 2, y: j.H / 2 };
@@ -158,7 +166,7 @@
       }
       voiture(g, c, auto.x, auto.y, cap);
       mots(g, c, pops, dt);
-      if (!j.parti) geste(g, c, j.L, j.H, 'touchez un client', j.t);
+      if (!j.parti) geste(g, c, j.L, j.H, j.tu ? 'touche un client' : 'touchez un client', j.t);
       j.suivre({ score, milieu: Math.max(0, reste) });
       if (reste <= 0) j.finir(score);
     };
@@ -213,7 +221,7 @@
       rond(g, gx, gy, gl, 28, 14); g.strokeStyle = c.mot; g.lineWidth = 2; g.stroke();
       rond(g, gx + gl * phase - 3, gy - 7, 6, 42, 3); g.fillStyle = c.bord === '#0A0F1E' ? c.blanc : c.bord; g.fill();
       mots(g, c, pops, dt);
-      if (!j.parti) geste(g, c, j.L, j.H, 'touchez au bon moment', j.t);
+      if (!j.parti) geste(g, c, j.L, j.H, j.tu ? 'touche au bon moment' : 'touchez au bon moment', j.t);
     };
     j.suivre({ score: 0, milieu: ESSAIS });
   }
@@ -221,11 +229,11 @@
   const JEUX = { express, dernier, creneau };
 
   /** Démarre le jeu `nom` sur la toile. Le chrono ne part qu'au premier geste du client. */
-  function lancer(nom, toile, { jour = false, suivre = () => {}, finir = () => {} } = {}) {
+  function lancer(nom, toile, { jour = false, tu = false, suivre = () => {}, finir = () => {} } = {}) {
     const g = toile.getContext('2d'), c = jour ? JOUR : NUIT;
     let vivant = true, avant = 0, dernierEtat = '';
     const j = {
-      L: 0, H: 0, t: 0, parti: false,
+      L: 0, H: 0, t: 0, parti: false, tu,
       partir() { j.parti = true; },
       toucher() {}, glisser() {}, touche() {}, image() {},
       // Le compteur de la page n'est réécrit que si un chiffre visible a changé.

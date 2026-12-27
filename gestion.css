@@ -122,7 +122,7 @@ main { max-width:76rem; padding:1.75rem 2rem 5rem; outline:none; display:grid; g
   #entete h1 { font-size:1.125rem; line-height:1.25; }
   .secondaire { display:none; }
   .chiffres { grid-template-columns:1fr 1fr; }
-  .chiffres > :last-child { grid-column:1 / -1; }
+  .chiffres > :last-child:nth-child(odd) { grid-column:1 / -1; }
   .chiffres > * { padding:.75rem 1rem; }
   /* Sur téléphone, chaque ligne du tableau devient un bloc. */
   .cadre-table thead { display:none; }

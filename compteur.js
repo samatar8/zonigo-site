@@ -31,6 +31,9 @@
   else if (hote === location.hostname) source = 'direct';
   else if (hote) source = 'autre-site';
 
+  // Lue par le formulaire de la page d'attente : d'où viennent les inscrits (liste fermée, rien de personnel).
+  window.__provenance = source;
+
   // Clé publique (la même que dans l'app et le back office) : elle ne permet que d'appeler compter_visite.
   fetch('https://fmbbmvmkrtfrdrekoggk.supabase.co/rest/v1/rpc/compter_visite', {
     method: 'POST',
