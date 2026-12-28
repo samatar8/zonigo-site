@@ -361,3 +361,21 @@ html.jour button.jouer { border-color:#8A5200; text-shadow:none; }
 html.jour #charge { background:rgba(255,255,255,.96); border-color:#AEB9DE; color:#1B2550; }
 html.jour #charge i { border-color:rgba(138,82,0,.25); border-top-color:#8A5200; }
 html.jour #charge.coupe { border-color:#8A5200; color:#8A5200; }
+
+/* Pourquoi ce chauffeur (K17) : la ligne qui change sous le titre, la liste dans « Son profil », le merci. */
+#guide .arg { display:inline-block; border:1.5px solid #FFC454; border-radius:1.1rem; padding:.4rem .85rem; font-weight:800; font-size:.98rem; color:#fff; background:rgba(10,15,30,.55); text-shadow:none; animation:arg .5s ease both; }
+@keyframes arg { from { opacity:0; transform:translateY(.35rem); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) { #guide .arg { animation:none; } }
+html.jour #guide .arg { background:rgba(255,253,247,.82); color:#0A0F1E; border-color:#8A5200; }
+.pourquoi { margin:1rem 0 0; padding-top:.8rem; border-top:1px solid #2B3766; }
+.pourquoi h3 { margin:0 0 .5rem; font-size:.8rem; letter-spacing:.08em; text-transform:uppercase; font-weight:800; color:#FFC454; }
+.pourquoi ul { list-style:none; margin:0; padding:0; display:grid; gap:.65rem; }
+.pourquoi li { font-size:.92rem; line-height:1.4; color:#B9C3EA; }
+.pourquoi li b { display:block; font-size:1rem; color:#EEF1FB; }
+html.jour .pourquoi { border-top-color:#C3CEEC; }
+html.jour .pourquoi h3 { color:#8A5200; }
+html.jour .pourquoi li { color:#3F4A75; }
+html.jour .pourquoi li b { color:#0A0F1E; }
+#fiche p.merci { margin:.8rem 0 0; background:#FFC454; color:#3D2C05; border-radius:1rem; padding:.75rem .9rem; font-size:.95rem; line-height:1.35; font-weight:600; }
+#fiche p.merci b { display:block; font-size:1.08rem; color:#0A0F1E; }
+html.jour #fiche p.merci { color:#3D2C05; }

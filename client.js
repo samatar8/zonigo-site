@@ -316,6 +316,45 @@
 
   // ---------- La feuille du bas ----------
 
+  // ---------- Pourquoi ce chauffeur (K17, 28/12/2026) ----------
+  // La vision dite au client, en trois idées courtes : le même chauffeur à chaque fois, en direct, un
+  // indépendant que l'on fait travailler. Jamais de comparaison avec un concurrent nommé, jamais de promesse
+  // de « meilleur » ; l'idée du collègue qui prend le relais attend que le passage de course existe.
+  /** Les arguments : [la ligne courte de l'accueil, le titre dans « Son profil », la phrase qui l'explique]. */
+  const arguments_ = () => [
+    ['Le même chauffeur, à chaque fois.', 'Le même chauffeur, à chaque fois', `Vous savez qui vient : ${chauffeur.nom}, sa voiture, sa façon de conduire.`],
+    ['En direct, sans intermédiaire.', 'En direct, sans surprise', chauffeur.reservation ? `Le prix s’affiche avant de réserver. Vous traitez avec ${chauffeur.nom}.` : `Vous traitez avec ${chauffeur.nom}, sans intermédiaire.`],
+    ['Vous soutenez un indépendant.', 'Un indépendant que vous faites travailler', 'Comme on choisit son artisan.'],
+  ];
+  let tourArguments = 0;
+  /**
+   * À l'accueil, une seule idée à la fois sous le titre : la ligne change toute seule. Elle s'arrête dès
+   * qu'une autre phrase prend sa place (la ligne n'est plus là) ou que l'on quitte l'accueil. Avec les
+   * animations réduites, la première idée reste, sans bouger.
+   */
+  function tournerArguments() {
+    clearInterval(tourArguments);
+    // Le mot de bienvenue d'avant reste, en premier : « Ravi de vous revoir. » pour qui revient,
+    // « Merci pour ce trajet. » quand le chauffeur ne prend pas de réservation ici.
+    const bienvenue = revient || installee() ? 'Ravi de vous revoir.' : chauffeur.reservation ? null : 'Merci pour ce trajet.';
+    const lignes = [bienvenue, ...arguments_().map(([court]) => court)].filter(Boolean);
+    let i = 0, vues = 0;
+    const poser = () => guide.replaceChildren(el('span', { class: 'arg' }, lignes[i]));
+    poser();
+    if (calme.matches) return;
+    tourArguments = setInterval(() => {
+      if (etat !== 'menu' || !guide.querySelector('.arg')) { clearInterval(tourArguments); return; }
+      if (document.hidden) return;
+      i = (i + 1) % lignes.length; poser();
+      // Deux tours complets, puis la ligne s'arrête sur la première phrase : rien ne bouge sans fin.
+      vues += 1;
+      if (vues >= lignes.length * 2) clearInterval(tourArguments);
+    }, 3800);
+  }
+  /** Les arguments en entier, dans « Son profil ». */
+  const pourquoi = () => el('div', { class: 'pourquoi' }, el('h3', {}, `Pourquoi réserver avec ${chauffeur.nom}`),
+    el('ul', {}, arguments_().map(([, gros, petit]) => el('li', {}, el('b', {}, gros), petit))));
+
   let tourParcours = 0;   // la minuterie de l'animation du parcours : toute nouvelle feuille l'arrête
   // Refermer une feuille (K8) : plus de bouton « Fermer ». On touche la poignée en haut de la feuille,
   // on glisse la feuille vers le bas, ou on touche la ville. `aLaFermeture` dit ce qui se passe ensuite.
@@ -476,6 +515,9 @@
     };
     guide.textContent = '';   // la phrase de l'accueil ne reste pas sous les chiffres
     if (etapes.length) V().titre(etapes[0][0] + (etapes[0][1].startsWith('courses') ? ' courses.' : '.'), etapes[1] ? etapes[1][0] + '.' : '');
+    // Rien de déclaré : le titre dit l'idée (K17).
+    // Seulement depuis l'accueil ou la fin d'un avis, où le titre est reposé à la fermeture.
+    else if (avant === 'menu' || avant === 'fin') V().titre('Votre chauffeur.', 'Pas un chauffeur au hasard.');
     ouvrirFiche(el('h2', {}, `${chauffeur.nom}, votre chauffeur`),
       etapes.length ? el('div', { class: 'etapes' }, etapes.map(([gros, petit], i) => { const e = el('div', { class: 'etape' }, el('b', {}, gros), petit); e.style.setProperty('--i', String(i)); return e; })) : null,
       badges.length ? el('div', { class: 'puces badges' }, badges.map((b) => el('span', {}, b))) : null,
@@ -484,7 +526,7 @@
       choix(avant === 'menu' || avant === 'fin' ? boutonTrajet() : null,
         // Pendant une réservation, le retour reste un vrai bouton : c'est la suite attendue.
         avant === 'trajet' || avant === 'suivi' ? bouton(avant === 'trajet' ? 'Revenir à mon trajet' : 'Revenir à ma réservation', refermer, 'fort') : null),
-      recap(), choix(contact()));
+      pourquoi(), recap(), choix(contact()));
     fermable(() => {
       if (retourner()) return;
       if (avant === 'menu' || avant === 'fin') { setTimeout(menu, 350); return; }
@@ -617,7 +659,8 @@
     V().titre(`${SALUT}.`, `C’est ${chauffeur.nom}, votre chauffeur.`);
     // Le mot d'accueil du chauffeur (K8), s'il en a écrit un : c'est lui qui parle, et c'est dit.
     const mot = typeof chauffeur.accueil === 'string' && chauffeur.accueil.trim() ? chauffeur.accueil.trim() : '';
-    guide.textContent = mot ? '' : chauffeur.reservation ? 'Où est-ce que je vous emmène ?' : revient || installee() ? 'Ravi de vous revoir.' : 'Merci pour ce trajet.';
+    // Sous le titre : pourquoi ce chauffeur, une idée à la fois (K17). Remplace la phrase d'accueil fixe.
+    tournerArguments();
     setTimeout(() => {
       if (etat !== 'menu') return;
       // Deux actions seulement (K8) : réserver, donner un avis. La fiche du chauffeur s'ouvre en touchant sa photo.
@@ -1552,6 +1595,8 @@
       contenu = [el('h2', {}, 'Réservation finalisée'), resume,
         r.voiture ? el('p', { class: 'voiture' }, el('small', {}, 'Votre voiture'), r.voiture, r.plaque ? el('span', { class: 'immat' }, r.plaque) : null) : null,
         trajetsFaits(r.rang),
+        // Le merci (K17) : dit une fois, quand le client découvre sa réservation finalisée.
+        dejaVue ? null : el('p', { class: 'merci' }, el('b', {}, `Merci${qui}.`), 'Vous faites travailler directement un chauffeur indépendant.'),
         // Le bon de commande passe devant dès qu'il est prêt (identité du chauffeur écrite).
         choix(r.bon ? bouton('Mon bon de commande', () => { clearTimeout(veille); void voirBon(suivi.jeton, () => void suivreReservation()); }, 'fort') : null,
           // Au retour du client, le calendrier a déjà été proposé : il laisse la place.
