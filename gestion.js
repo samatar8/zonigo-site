@@ -674,7 +674,13 @@ async function pageChauffeurs() {
     section('Base et secteurs', `Ville de base indiquée par ${nombre(secteurs.avec_base, 'chauffeur')} sur ${secteurs.avec_base + secteurs.sans_base}. Un chauffeur compte dans chacun de ses secteurs (trois au plus). Pour tout cacher : réglage « Base et secteurs des chauffeurs ».`),
     tableau(['Secteur', 'Chauffeurs'], NOMS_SECTEURS.map(([id, nom]) => [nom, String(secteurs.par_secteur?.[id] ?? 0)]), 'Aucun secteur.'),
   ] : erreurSecteurs ? [section('Base et secteurs', null), el('p', { class: 'alerte' }, `Lecture impossible : ${erreurSecteurs}`)] : [];
-  return [el('div', { class: 'barre' }, recherche), zone, ...blocSecteurs];
+  // Courses passées entre collègues (décision C2) : des nombres sur 30 jours, aucun nom, aucun trajet.
+  const passees = await faire('bo_courses_passees').catch(() => null);
+  const blocPassees = passees ? [
+    section('Courses passées entre collègues', 'Sur 30 jours. ZoniGo ne donne jamais une course : le chauffeur choisit. Pour tout cacher : réglage « Passer une course à ses collègues ».'),
+    tableau(['', 'Nombre'], [['En attente d’un collègue', String(passees.publiees)], ['Données à un collègue', String(passees.donnees)], ['Retirées', String(passees.retirees)], ['Chauffeurs qui en ont passé', String(passees.chauffeurs)]], 'Aucune course.'),
+  ] : [];
+  return [el('div', { class: 'barre' }, recherche), zone, ...blocSecteurs, ...blocPassees];
 }
 
 // --- Pages des clients (décision K1, 25/12/2026) -----------------------------------------------------
@@ -1269,7 +1275,7 @@ async function pageSources() {
 // --- Réglages ---------------------------------------------------------------------------------------------
 
 const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres'], ['toilettes_', 'Toilettes'], ['activite_', 'Écran verrouillé'], ['analyse_', 'Analyse d’une course'], ['question_', 'Questions entre collègues'], ['emails_', 'E-mails de la sortie']];
-const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'analyse_course', 'analyse_encadre_serveur', 'question_collegue_active', 'emails_sortie_actif', 'base_secteurs_actif'];
+const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'analyse_course', 'analyse_encadre_serveur', 'question_collegue_active', 'emails_sortie_actif', 'base_secteurs_actif', 'passage_course_actif'];
 const protege = (r) => /^(conservation_|point_de_vigilance)/.test(r.cle) || typeof r.valeur !== 'number';
 
 async function pageReglages() {
