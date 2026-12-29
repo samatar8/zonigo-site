@@ -1274,12 +1274,42 @@ async function pageSources() {
 
 // --- Réglages ---------------------------------------------------------------------------------------------
 
-const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres'], ['toilettes_', 'Toilettes'], ['activite_', 'Écran verrouillé'], ['analyse_', 'Analyse d’une course'], ['question_', 'Questions entre collègues'], ['emails_', 'E-mails de la sortie']];
-const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'analyse_course', 'analyse_encadre_serveur', 'question_collegue_active', 'emails_sortie_actif', 'base_secteurs_actif', 'passage_course_actif'];
+const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres'], ['toilettes_', 'Toilettes'], ['activite_', 'Écran verrouillé'], ['analyse_', 'Analyse d’une course'], ['question_', 'Questions entre collègues'], ['emails_', 'E-mails de la sortie'], ['chiffres_', 'Résumé du matin']];
+const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'analyse_course', 'analyse_encadre_serveur', 'question_collegue_active', 'emails_sortie_actif', 'base_secteurs_actif', 'passage_course_actif', 'chiffres_pilotage_actif'];
 const protege = (r) => /^(conservation_|point_de_vigilance)/.test(r.cle) || typeof r.valeur !== 'number';
 
+/**
+ * Le code qui permet au résumé du matin de lire les totaux (chiffres_pilotage). Il part directement dans le
+ * presse-papiers, sans s'afficher : la base n'en garde que l'empreinte, on ne peut donc pas le relire ensuite.
+ */
+function codeResume(acces) {
+  const creer = async () => {
+    if (acces.cree_le && !await demander('Remplacer le code ?', 'L’ancien s’arrête tout de suite. Le résumé du matin n’aura plus de chiffres tant que le nouveau n’est pas collé dans les réglages du projet Claude.', 'Remplacer')) return;
+    const code = await faire('bo_creer_code_pilotage');
+    const zone = $('code-resume');
+    const copier = async () => { await navigator.clipboard.writeText(code); dire('Code copié. Colle-le dans les réglages du projet Claude, jamais dans la conversation.'); };
+    zone.replaceChildren(el('p', {}, 'Code créé. Copie-le maintenant : il ne pourra plus être relu ensuite.'), actions(bouton('Copier le code', copier)));
+  };
+  const supprimer = async () => {
+    if (!await demander('Supprimer le code ?', 'Le résumé du matin ne pourra plus lire les chiffres.', 'Supprimer')) return;
+    await faire('bo_supprimer_code_pilotage');
+    dire('Code supprimé.');
+    await ouvrir('reglages');
+  };
+  return [
+    section('Code du résumé du matin', 'Il laisse Claude lire des totaux seulement : jamais un nom, une adresse ni un message.'),
+    el('div', { id: 'code-resume', role: 'status' },
+      el('p', {}, acces.cree_le ? `Code créé ${quand(acces.cree_le)}.` : 'Aucun code : les chiffres ne sont lisibles par personne.'),
+      actions(bouton(acces.cree_le ? 'Remplacer le code' : 'Créer le code', creer), acces.cree_le ? bouton('Supprimer', supprimer, 'danger') : null)),
+  ];
+}
+
 async function pageReglages() {
-  const tous = await lire('reglages', { select: 'cle,valeur,description', order: 'cle' });
+  const [tous, acces] = await Promise.all([
+    lire('reglages', { select: 'cle,valeur,description', order: 'cle' }),
+    // la page reste utilisable si la fonction n'est pas encore dans la base
+    faire('bo_acces_pilotage').catch(() => null),
+  ]);
   const groupes = new Map();
   for (const r of tous) {
     const nom = protege(r) ? 'Protégés' : FAMILLES.find(([p]) => r.cle.startsWith(p))?.[1] ?? 'Communauté';
@@ -1288,6 +1318,7 @@ async function pageReglages() {
   const protegesALaFin = [...groupes].sort(([a], [b]) => (a === 'Protégés') - (b === 'Protégés'));
   return [
     el('p', { class: 'doux' }, 'Un changement s’applique à tous les chauffeurs, sans nouvelle version de l’app.'),
+    ...(acces ? codeResume(acces) : []),
     ...protegesALaFin.flatMap(([nom, reglages]) => [
       section(nom, nom === 'Protégés' ? 'Durées annoncées dans la politique de confidentialité, et fonction en attente d’un avis juridique : à changer avec Claude.' : null),
       tableau(['Réglage', 'Valeur'], reglages.map((r) => {
@@ -1319,7 +1350,7 @@ const ACTIONS = {
   source_reprendre: 'Page reprise', veille_lancee: 'Passage lancé', reglage: 'Réglage changé', avis_traite: 'Feedback traité',
   offre_modifiee: 'Offre modifiée', page_client_cachee: 'Page d’un chauffeur cachée', page_client_montree: 'Page d’un chauffeur remontrée', page_client_lien: 'Lien d’un chauffeur remplacé',
   manifestation_publie: 'Manifestation publiée', manifestation_masque: 'Manifestation cachée', manifestation_a_verifier: 'Manifestation remise à vérifier',
-  email_sortie_efface: 'E-mail de la sortie effacé',
+  email_sortie_efface: 'E-mail de la sortie effacé', code_pilotage_cree: 'Code du résumé du matin créé', code_pilotage_supprime: 'Code du résumé du matin supprimé',
   fonctionnalite_ajoutee: 'Idée ajoutée', fonctionnalite_modifiee: 'Fonctionnalité modifiée',
   avis_a_traiter: 'Feedback remis à traiter', compte_supprime_par_chauffeur: 'Compte supprimé par le chauffeur',
 };
