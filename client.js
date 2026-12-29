@@ -316,6 +316,104 @@
 
   // ---------- La feuille du bas ----------
 
+  // ---------- « Ajouter Sam à mes chauffeurs » (K18, 29/12/2026) ----------
+  // Remplace « Oui, je garde Sam » (Sam : « le client te garde, c'est pas le meilleur terme »). Un vrai
+  // geste : le client laisse son prénom et son e-mail, reçoit le lien de la page, et son chauffeur le
+  // voit arriver avec la date. Le téléphone du client retient seulement la clé de l'ajout, sa date et
+  // s'il reçoit encore les messages : la page le reconnaît à son retour.
+  const CLE_AJOUT = () => 'zonigo.ajout.' + code;
+  // `jeton` peut manquer : le serveur n'en rend pas quand l'adresse avait déjà ajouté ce chauffeur.
+  const lAjout = () => { try { const a = JSON.parse(localStorage.getItem(CLE_AJOUT()) ?? 'null'); return a && typeof a === 'object' ? a : null; } catch { return null; } };
+  const noterAjout = (a) => { try { localStorage.setItem(CLE_AJOUT(), JSON.stringify(a)); } catch { /* navigation privée */ } };
+  /** Le bouton se montre si le service l'offre et si ce téléphone n'a pas déjà ajouté ce chauffeur. */
+  const ajoutPossible = () => chauffeur.ajout === true && !lAjout();
+  /** « 29 décembre » à partir de la date de l'ajout. */
+  const jourAjout = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }); };
+
+  /**
+   * La feuille de l'ajout : prénom, e-mail, un bouton. `suite(fait)` reçoit vrai si l'ajout est
+   * enregistré, faux si le client a choisi « Pas cette fois ». `connu` : un prénom déjà donné.
+   */
+  function demanderAjout(origine, suite, connu = '') {
+    const champPrenom = el('input', { id: 'ajout-prenom', autocomplete: 'given-name', maxlength: '30', placeholder: 'Votre prénom', 'aria-label': 'Votre prénom', 'aria-describedby': 'ajout-alerte', enterkeyhint: 'next' });
+    const champEmail = el('input', { id: 'ajout-email', type: 'email', inputmode: 'email', autocapitalize: 'none', autocomplete: 'email', maxlength: '120', placeholder: 'Votre e-mail', 'aria-label': 'Votre e-mail', 'aria-describedby': 'ajout-alerte', enterkeyhint: 'send' });
+    champPrenom.value = prenomDit || connu || '';
+    const alerte = el('p', { id: 'ajout-alerte', class: 'alerte', role: 'alert' });
+    const envoi = el('button', { class: 'fort', type: 'submit' }, `Ajouter ${chauffeur.nom}`);
+    // Pendant l'envoi, « Pas cette fois » ne répond plus : sinon la feuille pourrait se conclure deux fois.
+    const refus = bouton('Pas cette fois', () => { if (enCours) return; fermerFiche(); suite(false); });
+    const formulaire = el('form', { id: 'f-ajout', novalidate: '' }, champPrenom, champEmail,
+      el('p', { class: 'mention' }, `${chauffeur.reservation ? 'Vous recevez son lien pour réserver' : 'Vous recevez le lien de sa page'}, et parfois un mot de ${chauffeur.nom}. Vous arrêtez quand vous voulez.`),
+      alerte, choix(envoi, refus));
+    let enCours = false;   // un double appui n'envoie pas deux fois
+    // Le refus s'efface dès que le client corrige.
+    [champPrenom, champEmail].forEach((c) => c.addEventListener('input', () => { alerte.textContent = ''; }));
+    formulaire.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      if (enCours) return;
+      const lePrenom = champPrenom.value.trim().slice(0, 30), lEmail = champEmail.value.trim();
+      if (!lePrenom) { alerte.textContent = 'Indiquez votre prénom.'; champPrenom.focus(); return; }
+      if (!/^[^@\s<>,;"]+@[^@\s<>,;"]+\.[^@\s<>,;"]+$/.test(lEmail)) { alerte.textContent = 'Indiquez un e-mail valide.'; champEmail.focus(); return; }
+      enCours = true; envoi.disabled = true; refus.disabled = true; alerte.textContent = '';
+      try {
+        const recu = await servir('ajouter', { prenom: lePrenom, email: lEmail, origine });
+        noterAjout({ jeton: typeof recu.jeton === 'string' ? recu.jeton : null, le: recu.ajoute_le, messages: true });
+        if (!prenomDit) prenomDit = lePrenom;
+        fermerFiche(); suite(true);
+      } catch (e) {
+        alerte.textContent = e.pourLeClient ?? 'Pas de connexion ? Réessayez dans un instant.';
+        enCours = false; envoi.disabled = false; refus.disabled = false;
+      }
+    });
+    ouvrirFiche(el('h2', {}, `Ajouter ${chauffeur.nom} à mes chauffeurs`), formulaire);
+  }
+
+  /** Juste après l'ajout : c'est dit, et la page se propose pour l'écran d'accueil. */
+  function ajoutFait(retour) {
+    V().titre(`C’est noté${prenom()}.`, 'À très vite.');
+    ouvrirFiche(el('h2', {}, `${chauffeur.nom} fait partie de vos chauffeurs`),
+      // Sans clé, l'adresse avait déjà ajouté ce chauffeur : aucun e-mail ne repart, on ne l'annonce pas.
+      lAjout()?.jeton ? el('p', {}, 'Vous recevez son lien par e-mail.') : null,
+      choix(!installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { fermerFiche(); setTimeout(installer, 350); }, 'fort') : null,
+        bouton('Continuer', () => { fermerFiche(); setTimeout(retour, 350); }, installee() ? 'fort' : undefined)));
+    fermable(() => setTimeout(retour, 350));
+  }
+
+  /** Dans le menu, pour un client qui a déjà ajouté ce chauffeur : la date, et l'arrêt des messages. */
+  function dejaAjoute() {
+    const a = lAjout();
+    if (!a) return null;
+    const jour = jourAjout(a.le);
+    return el('p', { class: 'declare ajoute' }, el('b', {}, `${chauffeur.nom} fait partie de vos chauffeurs.`), jour ? ` Ajouté le ${jour}.` : '',
+      // Sans clé sur ce téléphone, l'arrêt se fait par le lien de l'e-mail.
+      a.jeton && a.messages !== false ? bouton('Ne plus recevoir ses messages', () => void arreterMessages(a.jeton, false), 'lien') : null);
+  }
+
+  /** Le client arrête les messages de son chauffeur. `parLien` : il arrive par le lien de l'e-mail. */
+  async function arreterMessages(jeton, parLien) {
+    let fait = true;
+    try { await appeler('arreter_messages_chauffeur', { p_jeton: jeton }); } catch { fait = false; }
+    const a = lAjout();
+    if (fait && a && a.jeton === jeton) noterAjout({ ...a, messages: false });
+    // Arrivé par l'e-mail sur un autre téléphone : il retient l'ajout, pour ne pas le reproposer.
+    else if (fait && parLien && !a) noterAjout({ jeton, le: null, messages: false });
+    if (parLien) { if (fait) V().titre('C’est noté.', ''); else V().titre('Votre demande', 'n’est pas partie.'); }
+    ouvrirFiche(el('h2', {}, fait ? 'Vous ne recevrez plus ses messages' : 'Pas de connexion ?'),
+      el('p', {}, fait ? `${chauffeur.nom} reste dans vos chauffeurs : sa page vous attend ici.` : 'Votre demande n’est pas partie. Réessayez dans un instant.'),
+      choix(fait ? null : bouton('Réessayer', () => { fermerFiche(); void arreterMessages(jeton, parLien); }, 'fort'), bouton('Continuer', () => { fermerFiche(); setTimeout(menu, 350); }, fait ? 'fort' : undefined)));
+    fermable(() => setTimeout(menu, 350));
+  }
+
+  /**
+   * Sous une réservation : un seul lien de fidélité. D'abord « Ajouter Sam à mes chauffeurs » ; une
+   * fois fait, la page sur l'écran d'accueil.
+   */
+  function lienFidelite(prenomConnu) {
+    const quitter = () => { clearTimeout(veille); arreterJeu(); fermerFiche(); };
+    if (ajoutPossible()) return bouton(`Ajouter ${chauffeur.nom} à mes chauffeurs`, () => { quitter(); setTimeout(() => demanderAjout('reservation', (fait) => (fait ? ajoutFait(() => void suivreReservation()) : void suivreReservation()), prenomConnu), 350); }, 'lien');
+    return !installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { quitter(); setTimeout(installer, 350); }, 'lien') : null;
+  }
+
   // ---------- Pourquoi ce chauffeur (K17, 28/12/2026) ----------
   // La vision dite au client, en trois idées courtes : le même chauffeur à chaque fois, en direct, un
   // indépendant que l'on fait travailler. Jamais de comparaison avec un concurrent nommé, jamais de promesse
@@ -413,18 +511,28 @@
         el('div', { class: 'choix deux' }, Object.entries(MANQUES).map(([id, nom]) => bouton(nom, () => { manque = id; fermerFiche(); finir(false); }))),
         revenir('Revenir aux choix'));
     } else {
+      // K18 : « Oui, je garde Sam » est devenu un vrai geste, « Ajouter Sam à mes chauffeurs ».
+      // Déjà ajouté, ou bouton coupé pour tous : l'avis part sans cette question.
+      if (!ajoutPossible()) {
+        ouvrirFiche(el('h2', {}, `Votre avis part chez ${chauffeur.nom}`),
+          el('p', {}, `${c[0].dataset.m}. ${chauffeur.nom} est seul à le lire.`),
+          choix(bouton('Envoyer mon avis', () => { fermerFiche(); finir(false); }, 'fort')),
+          revenir('Modifier mes choix'));
+        return;
+      }
       ouvrirFiche(el('h2', {}, `La prochaine fois${prenom()}, je vous emmène ?`),
         el('p', {}, `${c[0].dataset.m}, et vous me retrouvez en un geste.`),
-        choix(bouton(`Oui, je garde ${chauffeur.nom}`, () => { fermerFiche(); finir(true); }, 'fort'), bouton('Pas cette fois', () => { fermerFiche(); finir(false); })),
+        choix(bouton(`Ajouter ${chauffeur.nom} à mes chauffeurs`, () => { fermerFiche(); finir(true); }, 'fort'), bouton('Pas cette fois', () => { fermerFiche(); finir(false); })),
         revenir('Modifier mes choix'));
     }
   }
 
   /** L'avis part chez le chauffeur. Renvoie vrai s'il est bien arrivé. */
-  async function envoyer(oui) {
+  async function envoyer() {
     try {
+      // « p_garde » reste à faux : l'ajout aux chauffeurs du client s'enregistre à part (K18).
       await appeler('envoyer_retour_client', {
-        p_code: code, p_prenom: prenomDit || null, p_apprecie: choisis().map((b) => b.dataset.id), p_manque: manque, p_garde: oui,
+        p_code: code, p_prenom: prenomDit || null, p_apprecie: choisis().map((b) => b.dataset.id), p_manque: manque, p_garde: false,
       });
       return true;
     } catch {
@@ -441,7 +549,7 @@
     poses.forEach((p) => p.classList.remove('la'));
     guide.textContent = '';
     V().titre('Un instant…', '');
-    const parti = await envoyer(oui);
+    const parti = await envoyer();
     envoiEnCours = false;
     if (!parti) {
       V().titre('Votre avis', 'n’est pas parti.');
@@ -450,9 +558,24 @@
       etat = 'fin';
       return;
     }
+    // Le client veut ajouter son chauffeur : son prénom et son e-mail, puis la fin habituelle.
+    if (oui && !decu) {
+      V().toutAllumer();
+      V().titre(`Merci${prenom()}.`, 'On se retrouve ?');
+      setTimeout(() => demanderAjout('avis', (fait) => conclure(fait, c)), 600);
+      return;
+    }
+    conclure(false, c);
+  }
+
+  /** La fin de l'avis. `oui` : le client vient d'ajouter ce chauffeur à ses chauffeurs. */
+  function conclure(oui, c) {
+    const decu = !!manque;
+    etat = 'fin';
     if (!decu) V().toutAllumer();                 // toute la ville et la tour Eiffel
     if (decu) V().titre(`Merci${prenom()}.`, 'Je ferai mieux.');
-    else if (oui && cadeauAGagner()) {
+    // Le cadeau se débloque pour un client qui a ajouté ce chauffeur : à l'instant, ou avant cet avis.
+    else if ((oui || lAjout()) && cadeauAGagner()) {
       // Le moment surprise : la ville s'allume et un cadeau apparaît, sans que le client l'ait cherché.
       garderCadeau(true);
       V().titre(`Merci${prenom()}.`, 'Un cadeau pour vous.');
@@ -471,8 +594,8 @@
     else V().titre(`Merci${prenom()}.`, 'Bonne route.');
     setTimeout(() => {
       ouvrirFiche(
-        el('h2', {}, decu ? `${chauffeur.nom} est seul à lire votre avis` : oui ? `${chauffeur.nom} est dans vos chauffeurs` : `Votre avis est parti chez ${chauffeur.nom}`),
-        el('p', {}, decu ? 'Merci de votre franchise.' : oui ? (chauffeur.reservation ? 'Réservez votre prochain trajet ici, quand vous voulez.' : 'Gardez sa page sur votre écran d’accueil pour le retrouver en un geste.') : 'Sa page reste ouverte si vous changez d’avis.'),
+        el('h2', {}, decu ? `${chauffeur.nom} est seul à lire votre avis` : oui ? `${chauffeur.nom} fait partie de vos chauffeurs` : `Votre avis est parti chez ${chauffeur.nom}`),
+        el('p', {}, decu ? 'Merci de votre franchise.' : oui ? (chauffeur.reservation ? 'Réservez votre prochain trajet ici, quand vous voulez.' : 'Sa page vous attend ici, pour le retrouver en un geste.') : 'Sa page reste ouverte si vous changez d’avis.'),
         c.length ? el('div', { class: 'puces' }, c.map((b) => el('span', {}, b.textContent))) : null,
         choix(oui ? boutonTrajet() : null,
           oui && !installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { fermerFiche(); setTimeout(installer, 350); }, chauffeur.reservation ? undefined : 'fort') : null,
@@ -502,7 +625,9 @@
       p.depuis ? [`Depuis ${p.depuis}`, 'chauffeur professionnel'] : null,
     ].filter(Boolean);
     const badges = (p.badges ?? []).map((b) => BADGES[b]).filter(Boolean);
-    const gardent = chauffeur.gardent > 0 ? `Sur ZoniGo : ${chauffeur.gardent} client${chauffeur.gardent > 1 ? 's le gardent' : ' le garde'}.` : '';
+    // K18 : le nombre de clients qui ont ajouté ce chauffeur (« gardent » : nom lu par les anciennes fiches).
+    const ajoutes = chauffeur.ajoutes ?? chauffeur.gardent ?? 0;
+    const gardent = ajoutes > 0 ? `Sur ZoniGo : ${ajoutes > 1 ? `${ajoutes} clients l’ont ajouté à leurs chauffeurs` : '1 client l’a ajouté à ses chauffeurs'}.` : '';
     const releve = p.releve ? jourEnClair(p.releve) : '';
     const declare = etapes.length || badges.length ? `Déclaré par ${chauffeur.nom}${releve ? `, relevé le ${releve}` : ''}.` : '';
     // Le parcours s'ouvre par-dessus une réservation en cours sans rien en perdre : on y revient en fermant.
@@ -668,7 +793,10 @@
         mot ? el('figure', { class: 'mot' }, el('blockquote', {}, `«\u00A0${mot}\u00A0»`), el('figcaption', {}, `Écrit par ${chauffeur.nom}`)) : null,
         choix(boutonTrajet(),
           lesBons().length ? bouton('Mon dernier bon de commande', () => void voirBon(lesBons().at(-1), menu)) : null,
-          bouton('Donner un avis', () => { oterAppat(); fermerFiche(); V().eteindre(); plaques.forEach((b, i) => { b.classList.remove('choisi'); b.setAttribute('aria-pressed', 'false'); dedans[i] = false; }); manque = null; accueillir(); }, chauffeur.reservation ? 'lien' : 'fort')));
+          bouton('Donner un avis', () => { oterAppat(); fermerFiche(); V().eteindre(); plaques.forEach((b, i) => { b.classList.remove('choisi'); b.setAttribute('aria-pressed', 'false'); dedans[i] = false; }); manque = null; accueillir(); }, chauffeur.reservation ? 'lien' : 'fort'),
+          // K18 : le client ajoute son chauffeur d'ici aussi (arrivée par le QR code), ou voit qu'il l'a déjà fait.
+          ajoutPossible() ? bouton(`Ajouter ${chauffeur.nom} à mes chauffeurs`, () => { oterAppat(); fermerFiche(); setTimeout(() => demanderAjout('page', (fait) => (fait ? ajoutFait(menu) : menu())), 350); }, 'lien') : null),
+        dejaAjoute());
       etat = 'menu';
       // Le cadeau à gagner se pose dans la ville, entre le titre et la feuille (voir « Les trois jeux »).
       setTimeout(() => { if (etat === 'menu') poserAppat(); }, 450);
@@ -1620,7 +1748,7 @@
         el('p', {}, `La réponse de ${chauffeur.nom} arrive ici. Rien n’est réservé pour l’instant.`),
         jouerEnAttendant(),
         autreTrajet('lien'),
-        !installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { clearTimeout(veille); arreterJeu(); fermerFiche(); setTimeout(installer, 350); }, 'lien') : null];
+        lienFidelite(suivi.prenom)];
       veille = setTimeout(() => { if (etat === 'suivi' && !document.hidden) void suivreReservation(); }, 20000);
     } else if (r.statut === 'contre') {
       arreterJeu();
@@ -1648,7 +1776,7 @@
         el('p', {}, `${chauffeur.nom} finalise votre réservation. Votre confirmation arrive ici.`),
         jouerEnAttendant(),
         autreTrajet('lien'),
-        !installee() ? bouton(`Garder ${chauffeur.nom} sur mon écran d’accueil`, () => { clearTimeout(veille); arreterJeu(); fermerFiche(); setTimeout(installer, 350); }, 'lien') : null];
+        lienFidelite(suivi.prenom)];
       // On relit toutes les 20 secondes tant que la page est regardée.
       veille = setTimeout(() => { if (etat === 'suivi' && !document.hidden) void suivreReservation(); }, 20000);
     }
@@ -1781,6 +1909,14 @@
     // sur ce téléphone, on l'ôte de l'adresse (elle ne reste ni à l'écran ni dans un partage), puis on montre
     // la réservation si elle est à venir, sinon directement le bon.
     // « b » et non « r » : « r=1 » veut déjà dire « la page est sur l'écran d'accueil ».
+    // Arrivée par « Ne plus recevoir ses messages » de l'e-mail (K18) : la clé « x » arrête les messages,
+    // quitte l'adresse, puis la page s'ouvre comme d'habitude.
+    const arret = (adresse.get('x') ?? '').trim().toLowerCase();
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(arret)) {
+      try { history.replaceState(null, '', adressePage(revient ? 'r=1' : '')); } catch { /* adresse inchangée */ }
+      void arreterMessages(arret, true);
+      return;
+    }
     const cle = (adresse.get('b') ?? '').trim().toLowerCase();
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(cle)) {
       let r = null;

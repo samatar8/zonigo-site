@@ -379,3 +379,10 @@ html.jour .pourquoi li b { color:#0A0F1E; }
 #fiche p.merci { margin:.8rem 0 0; background:#FFC454; color:#3D2C05; border-radius:1rem; padding:.75rem .9rem; font-size:.95rem; line-height:1.35; font-weight:600; }
 #fiche p.merci b { display:block; font-size:1.08rem; color:#0A0F1E; }
 html.jour #fiche p.merci { color:#3D2C05; }
+
+/* « Ajouter Sam à mes chauffeurs » (K18) : la mention sous les deux champs, et le rappel au retour du client. */
+#fiche p.mention { margin:.7rem 0 0; font-size:.92rem; line-height:1.4; color:#B9C3EA; }
+#fiche p.ajoute { margin-top:.9rem; }
+#fiche p.ajoute b { color:#EEF1FB; font-weight:700; }
+#fiche p.ajoute button.lien { display:block; width:auto; margin-top:.15rem; padding:0; font-size:.92rem; text-align:left; }
+html.jour #fiche p.ajoute b { color:#0A0F1E; }

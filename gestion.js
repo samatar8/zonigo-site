@@ -709,9 +709,20 @@ async function pagePagesClients() {
     dire(`La photo et le mot d’accueil de ${p.pseudo} sont retirés.`);
     await ouvrir('pages');
   };
+  // K18 : un client demande à être effacé des listes « ajouté à mes chauffeurs » (droit à l'effacement).
+  // On ne voit jamais ces adresses ici : on efface celle que le client nous a écrite.
+  const champClient = chercher('Adresse e-mail du client à effacer');
+  const effacerClient = async () => {
+    const adresse = champClient.value.trim().toLowerCase();
+    if (!adresse) return;
+    if (!(await demander('Effacer ce client ?', `${adresse} sera retiré des clients qui ont ajouté un chauffeur, chez tous les chauffeurs. C’est définitif.`, 'Effacer'))) return;
+    const nombre = await faire('bo_effacer_client_ajoute', { p_email: adresse });
+    dire(nombre > 0 ? 'Le client est effacé.' : 'Aucun client avec cette adresse.');
+    await ouvrir('pages');
+  };
   return [
-    el('p', { class: 'doux' }, 'Les fiches que les chauffeurs montrent à leurs clients. Tu vois le nombre d’avis et de réservations, et si le chauffeur a réglé son propre tarif, pas leur contenu : seul le chauffeur les lit.'),
-    tableau(['Chauffeur', 'Lien', 'Véhicule', 'Photo et mot d’accueil', 'Avis', 'Réservations', 'État', ''], pages.map((p) => [
+    el('p', { class: 'doux' }, 'Les fiches que les chauffeurs montrent à leurs clients. Tu vois le nombre d’avis, de réservations et de clients qui ont ajouté le chauffeur, et si le chauffeur a réglé son propre tarif, pas leur contenu : seul le chauffeur les lit.'),
+    tableau(['Chauffeur', 'Lien', 'Véhicule', 'Photo et mot d’accueil', 'Avis', 'Réservations', 'Ajouts', 'État', ''], pages.map((p) => [
       nomme(p.pseudo, `@${p.identifiant}, affiché « ${p.nom} »`, `Créée le ${jour(p.cree_le.slice(0, 10))}`),
       p.lien ? nomme(`${p.lien}.zonigo.fr`, p.lien_change ? 'Choisi par le chauffeur' : 'Proposé par ZoniGo') : 'Pas encore',
       nomme(p.vehicule, [CATEGORIES_PAGE[p.categorie] ?? p.categorie, ENERGIES_PAGE[p.energie] ?? ''].filter(Boolean).join(' ')),
@@ -720,6 +731,7 @@ async function pagePagesClients() {
         : 'Aucun',
       `${p.avis} reçu${p.avis > 1 ? 's' : ''}`,
       nomme(`${p.demandes ?? 0} reçue${p.demandes > 1 ? 's' : ''}`, p.tarif_regle ? 'Tarif réglé par le chauffeur' : 'Tarif : préréglage'),
+      `${p.ajoutes ?? 0} client${p.ajoutes > 1 ? 's' : ''}`,
       p.masquee ? etiquette('Cachée', 'erreur') : p.publiee ? etiquette('En ligne', 'ok') : etiquette('Retirée par le chauffeur'),
       actions(
         p.photo ? bouton('Voir la photo', (b) => voirPhoto(p, b)) : null,
@@ -727,6 +739,9 @@ async function pagePagesClients() {
         p.lien ? bouton('Remplacer le lien', () => remplacerLien(p).catch((e) => dire(e.message)), 'danger') : null,
         bouton(p.masquee ? 'Remontrer' : 'Cacher', () => basculer(p).catch((e) => dire(e.message)), p.masquee ? '' : 'danger')),
     ]), 'Aucun chauffeur n’a encore créé sa page.'),
+    section('Un client demande à être effacé', 'Écris l’adresse e-mail que le client t’a donnée. Elle est retirée des clients qui ont ajouté un chauffeur. L’action est inscrite au journal, sans l’adresse.'),
+    champClient,
+    actions(bouton('Effacer ce client', () => effacerClient().catch((e) => dire(e.message)), 'danger')),
   ];
 }
 
