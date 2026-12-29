@@ -1717,11 +1717,14 @@
       // C'est décidé une fois par visite : une relecture ne change pas le titre en cours de route.
       if (statutVu === '') auRetour = suivi.vue === true; else if (enDirect) auRetour = false;
       const dejaVue = auRetour;
-      if (dejaVue) V().titre(`${SALUT}${qui}.`, compteARebours(r));
+      // Course confiée à un collègue (C3) : le nom du chauffeur du client reste devant, et on dit qui vient.
+      if (r.assure_par) V().titre(`Votre trajet avec ${chauffeur.nom},`, `assuré par ${r.assure_par}.`);
+      else if (dejaVue) V().titre(`${SALUT}${qui}.`, compteARebours(r));
       else V().titre(`À ${r.quand.split(' ')[0]}${qui}.`, `${chauffeur.nom} sera là.`);
       if (suivi.vue !== true) noterSuivi(suivi.jeton, { vue: true });
       contenu = [el('h2', {}, 'Réservation finalisée'), resume,
-        r.voiture ? el('p', { class: 'voiture' }, el('small', {}, 'Votre voiture'), r.voiture, r.plaque ? el('span', { class: 'immat' }, r.plaque) : null) : null,
+        r.assure_par ? el('p', {}, `${chauffeur.nom} ne peut pas assurer ce trajet et a choisi ${r.assure_par}, un collègue de confiance, pour vous conduire. Même trajet, même heure, même prix.`) : null,
+        r.voiture ? el('p', { class: 'voiture' }, el('small', {}, r.assure_par ? `Votre chauffeur ce jour-là : ${r.assure_par}` : 'Votre voiture'), r.voiture, r.plaque ? el('span', { class: 'immat' }, r.plaque) : null) : null,
         trajetsFaits(r.rang),
         // Le merci (K17) : dit une fois, quand le client découvre sa réservation finalisée.
         dejaVue ? null : el('p', { class: 'merci' }, el('b', {}, `Merci${qui}.`), 'Vous faites travailler directement un chauffeur indépendant.'),
@@ -1729,7 +1732,9 @@
         choix(r.bon ? bouton('Mon bon de commande', () => { clearTimeout(veille); void voirBon(suivi.jeton, () => void suivreReservation()); }, 'fort') : null,
           // Au retour du client, le calendrier a déjà été proposé : il laisse la place.
           dejaVue ? null : bouton('Ajouter à mon calendrier', () => calendrier(r), r.bon ? undefined : 'fort'), appelerChauffeur,
-          autreTrajet(dejaVue && !r.bon ? 'fort' : undefined))];
+          autreTrajet(dejaVue && !r.bon ? 'fort' : undefined),
+          // Le client reste libre : si ce changement ne lui convient pas, il annule ici (C3).
+          r.annulable ? bouton('Annuler cette réservation', () => { clearTimeout(veille); annulerReservation(suivi, r); }) : null)];
       // Relue de temps en temps : si le chauffeur ne peut finalement plus l'assurer, le client le voit.
       veille = setTimeout(() => { if (etat === 'suivi' && !document.hidden) void suivreReservation(); }, 60000);
     } else if (r.statut === 'indisponible') {
@@ -1782,7 +1787,8 @@
     }
     // Une relecture qui ne change rien ne rejoue pas la feuille.
     statutVu = r.statut;
-    const signature = suivi.jeton + r.statut + r.quand + (r.bon ? 'b' : '') + (r.rang ?? '');
+    // Une course confiée ou reprise sous les yeux du client change la feuille (C3) : elle entre dans la signature.
+    const signature = suivi.jeton + r.statut + r.quand + (r.bon ? 'b' : '') + (r.rang ?? '') + (r.assure_par ?? '') + (r.annulable ? 'a' : '');
     if (fiche.dataset.suivi === signature && fiche.classList.contains('ouverte')) { etat = 'suivi'; return; }
     setTimeout(() => {
       if (etat !== 'suivi') return;   // le client est parti ailleurs pendant la lecture
@@ -1810,6 +1816,35 @@
    * « Enregistrer » ouvre l'impression du téléphone (qui propose « Enregistrer en PDF ») : seul le bon
    * s'imprime (voir client.css). `retour` : où revenir en fermant.
    */
+  /**
+   * Le client annule une réservation confiée à un collègue (C3). Une question d'abord : un appui de
+   * trop ne doit rien annuler. Les deux chauffeurs sont prévenus par le serveur.
+   */
+  function annulerReservation(suivi, r) {
+    etat = 'question';
+    const retour = () => setTimeout(() => void suivreReservation(), 350);
+    const alerte = el('p', { class: 'alerte', role: 'alert' });
+    const oui = bouton('Oui, annuler', async () => {
+      if (oui.disabled) return;
+      oui.disabled = true; alerte.textContent = '';
+      try { await appeler('annuler_reservation_client', { p_jeton: suivi.jeton }); } catch (e) {
+        oui.disabled = false;
+        alerte.textContent = e && e.pourLeClient ? e.pourLeClient : 'L’annulation n’est pas partie. Vérifiez votre connexion, puis réessayez.';
+        return;
+      }
+      oublierSuivi(suivi.jeton); statutVu = ''; V().eteindre();
+      V().titre('C’est annulé.', 'Rien n’est réservé.');
+      ouvrirFiche(el('h2', {}, 'Réservation annulée'),
+        el('p', {}, `${chauffeur.nom} et ${r.assure_par} sont prévenus. Vous pouvez réserver un autre moment avec ${chauffeur.nom}.`),
+        choix(chauffeur.reservation ? bouton('Choisir un autre moment', () => { fermerFiche(); setTimeout(lancerTrajet, 350); }, 'fort') : null));
+      fermable(() => setTimeout(menu, 350));
+    }, 'fort');
+    ouvrirFiche(el('h2', {}, 'Annuler cette réservation ?'),
+      el('p', {}, `Votre trajet de ${r.quand} avec ${r.assure_par} sera annulé. ${chauffeur.nom} et ${r.assure_par} seront prévenus.`),
+      alerte, choix(oui, bouton('Garder ma réservation', () => { fermerFiche(); retour(); })));
+    fermable(retour);
+  }
+
   async function voirBon(jeton, retour) {
     oterAppat();   // le bouton de jeu de l'accueil ne reste pas posé sur le bon
     etat = 'question';
@@ -1841,6 +1876,8 @@
         ligne('Exploitant', b.exploitant, b.adresse, telEnClair(b.telephone_chauffeur)),
         ligne('Registre des VTC et SIREN', `${b.registre} · SIREN ${b.siren}`),
         ligne('Chauffeur et véhicule', `${b.chauffeur} · ${b.voiture}${b.plaque ? ` · ${b.plaque}` : ''}`),
+        // La trace du passage (C3) : le bon est au nom de celui qui roule, la réservation a été prise par un autre.
+        b.confie_par ? ligne('Réservation', `Prise par ${b.confie_par}, confiée à ${b.chauffeur}${b.confie_le ? ` le ${jourEtHeure(b.confie_le)}` : ''}`) : null,
         el('p', { class: 'total' }, el('span', {}, 'Prix fixe'), el('b', {}, `${b.prix} €`))),
       choix(bouton('Enregistrer (PDF)', () => print(), 'fort'), partager));
     fermable(fermeture);
