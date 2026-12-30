@@ -678,9 +678,21 @@ async function pageChauffeurs() {
   const passees = await faire('bo_courses_passees').catch(() => null);
   const blocPassees = passees ? [
     section('Courses passées entre collègues', 'Sur 30 jours. ZoniGo ne donne jamais une course : le chauffeur choisit. Pour tout cacher : réglage « Passer une course à ses collègues ».'),
-    tableau(['', 'Nombre'], [['En attente d’un collègue', String(passees.publiees)], ['Données à un collègue', String(passees.donnees)], ['Retirées', String(passees.retirees)], ['Chauffeurs qui en ont passé', String(passees.chauffeurs)], ['Commissions dites payées, pas encore confirmées', String(passees.commissions_dites_payees ?? 0)], ['Commissions en désaccord (payée pour l’un, pas reçue pour l’autre)', String(passees.commissions_en_desaccord ?? 0)], ['Commissions confirmées reçues', String(passees.commissions_confirmees ?? 0)]], 'Aucune course.'),
+    tableau(['', 'Nombre'], [['En attente d’un collègue', String(passees.publiees)], ['Données à un collègue', String(passees.donnees)], ['Retirées', String(passees.retirees)], ['Chauffeurs qui en ont passé', String(passees.chauffeurs)], ['Commissions dites payées, pas encore confirmées', String(passees.commissions_dites_payees ?? 0)], ['Commissions en désaccord (payée pour l’un, pas reçue pour l’autre)', String(passees.commissions_en_desaccord ?? 0)], ['Commissions confirmées reçues', String(passees.commissions_confirmees ?? 0)], ['Publiées aussi dans un groupe', String(passees.publiees_groupe ?? 0)], ['Données à un chauffeur venu d’un groupe', String(passees.donnees_groupe ?? 0)]], 'Aucune course.'),
   ] : [];
-  return [el('div', { class: 'barre' }, recherche), zone, ...blocSecteurs, ...blocPassees];
+  // Groupes de chauffeurs (décision C5) : leur nom, leur taille, qui les a créés. Aucun membre nommé.
+  const groupes = await faire('bo_groupes').catch(() => null);
+  const supprimerGroupe = (g) => async () => {
+    if (!await demander(`Supprimer « ${g.nom} » ?`, `Ses ${g.membres} membres n’en font plus partie et ne sont pas prévenus. À faire pour un nom abusif ou trompeur. C’est inscrit au journal.`, 'Supprimer')) return;
+    await faire('bo_supprimer_groupe', { p_id: g.id });
+    dire('Groupe supprimé.');
+    await ouvrir('chauffeurs');
+  };
+  const blocGroupes = groupes ? [
+    section(`Groupes de chauffeurs (${groupes.length})`, 'Créés par les chauffeurs, on y entre avec un code. ZoniGo ne vérifie pas leurs membres. Pour tout cacher : réglage « Groupes de chauffeurs ».'),
+    tableau(['Groupe', 'Créé par', 'Membres', 'Courses sur 30 jours', 'Créé le', ''], groupes.map((g) => [g.nom, g.createur ?? 'compte supprimé', String(g.membres), String(g.courses_30j), quand(g.cree_le), bouton('Supprimer', supprimerGroupe(g), 'discret')]), 'Aucun groupe.'),
+  ] : [];
+  return [el('div', { class: 'barre' }, recherche), zone, ...blocSecteurs, ...blocPassees, ...blocGroupes];
 }
 
 // --- Pages des clients (décision K1, 25/12/2026) -----------------------------------------------------
@@ -1275,7 +1287,7 @@ async function pageSources() {
 // --- Réglages ---------------------------------------------------------------------------------------------
 
 const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres'], ['toilettes_', 'Toilettes'], ['activite_', 'Écran verrouillé'], ['analyse_', 'Analyse d’une course'], ['question_', 'Questions entre collègues'], ['emails_', 'E-mails de la sortie'], ['chiffres_', 'Résumé du matin'], ['pilotage_', 'Pilotage'], ['publications_', 'Pilotage']];
-const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'analyse_course', 'analyse_encadre_serveur', 'question_collegue_active', 'emails_sortie_actif', 'base_secteurs_actif', 'passage_course_actif', 'passage_annulation_client', 'commission_suivi_actif', 'chiffres_pilotage_actif', 'pilotage_claude_actif'];
+const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'analyse_course', 'analyse_encadre_serveur', 'question_collegue_active', 'emails_sortie_actif', 'base_secteurs_actif', 'passage_course_actif', 'passage_annulation_client', 'commission_suivi_actif', 'groupes_actif', 'chiffres_pilotage_actif', 'pilotage_claude_actif'];
 const protege = (r) => /^(conservation_|point_de_vigilance)/.test(r.cle) || typeof r.valeur !== 'number';
 
 /**
@@ -1348,7 +1360,7 @@ const ACTIONS = {
   chauffeur_suspendu: 'Chauffeur suspendu', chauffeur_banni: 'Chauffeur banni', chauffeur_actif: 'Chauffeur réactivé',
   invitations_donnees: 'Invitation donnée', signal_retire: 'Signal retiré', source_relire: 'Page relue', source_pause: 'Page en pause',
   source_reprendre: 'Page reprise', veille_lancee: 'Passage lancé', reglage: 'Réglage changé', avis_traite: 'Feedback traité',
-  offre_modifiee: 'Offre modifiée', page_client_cachee: 'Page d’un chauffeur cachée', page_client_montree: 'Page d’un chauffeur remontrée', page_client_lien: 'Lien d’un chauffeur remplacé',
+  offre_modifiee: 'Offre modifiée', page_client_cachee: 'Page d’un chauffeur cachée', page_client_montree: 'Page d’un chauffeur remontrée', page_client_lien: 'Lien d’un chauffeur remplacé', groupe_supprime: 'Groupe de chauffeurs supprimé',
   manifestation_publie: 'Manifestation publiée', manifestation_masque: 'Manifestation cachée', manifestation_a_verifier: 'Manifestation remise à vérifier',
   pilotage_ajoute: 'Fiche ajoutée', pilotage_modifie: 'Fiche modifiée', pilotage_efface: 'Fiche effacée', pilotage_claude: 'Fiche rangée par Claude', cap_change: 'Cap changé',
   email_sortie_efface: 'E-mail de la sortie effacé', code_pilotage_cree: 'Code du résumé du matin créé', code_pilotage_supprime: 'Code du résumé du matin supprimé',

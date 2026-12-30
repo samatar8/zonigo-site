@@ -1723,7 +1723,7 @@
       else V().titre(`À ${r.quand.split(' ')[0]}${qui}.`, `${chauffeur.nom} sera là.`);
       if (suivi.vue !== true) noterSuivi(suivi.jeton, { vue: true });
       contenu = [el('h2', {}, 'Réservation finalisée'), resume,
-        r.assure_par ? el('p', {}, `${chauffeur.nom} ne peut pas assurer ce trajet et a choisi ${r.assure_par}, un collègue de confiance, pour vous conduire. Même trajet, même heure, même prix.`) : null,
+        r.assure_par ? el('p', {}, `${chauffeur.nom} ne peut pas assurer ce trajet et a choisi ${r.assure_par}, ${r.assure_confiance === false ? 'un collègue' : 'un collègue de confiance'}, pour vous conduire. Même trajet, même heure, même prix.`) : null,
         r.voiture ? el('p', { class: 'voiture' }, el('small', {}, r.assure_par ? `Votre chauffeur ce jour-là : ${r.assure_par}` : 'Votre voiture'), r.voiture, r.plaque ? el('span', { class: 'immat' }, r.plaque) : null) : null,
         trajetsFaits(r.rang),
         // Le merci (K17) : dit une fois, quand le client découvre sa réservation finalisée.
