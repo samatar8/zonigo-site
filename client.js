@@ -390,17 +390,38 @@
   }
 
   /** Le client arrête les messages de son chauffeur. `parLien` : il arrive par le lien de l'e-mail. */
-  async function arreterMessages(jeton, parLien) {
+  async function arreterMessages(jeton, parLien, duPilote) {
     let fait = true;
-    try { await appeler('arreter_messages_chauffeur', { p_jeton: jeton }); } catch { fait = false; }
+    // `duPilote` : la clé vient d'un message du pilote (P1), pas de l'e-mail d'ajout.
+    try { await appeler(duPilote ? 'arreter_messages_pilote' : 'arreter_messages_chauffeur', { p_jeton: jeton }); } catch { fait = false; }
     const a = lAjout();
-    if (fait && a && a.jeton === jeton) noterAjout({ ...a, messages: false });
+    if (fait && a && (duPilote || a.jeton === jeton)) noterAjout({ ...a, messages: false });
+    else if (duPilote) { /* un client qui a seulement roulé : rien à retenir sur ce téléphone */ }
     // Arrivé par l'e-mail sur un autre téléphone : il retient l'ajout, pour ne pas le reproposer.
     else if (fait && parLien && !a) noterAjout({ jeton, le: null, messages: false });
     if (parLien) { if (fait) V().titre('C’est noté.', ''); else V().titre('Votre demande', 'n’est pas partie.'); }
     ouvrirFiche(el('h2', {}, fait ? 'Vous ne recevrez plus ses messages' : 'Pas de connexion ?'),
-      el('p', {}, fait ? `${chauffeur.nom} reste dans vos chauffeurs : sa page vous attend ici.` : 'Votre demande n’est pas partie. Réessayez dans un instant.'),
-      choix(fait ? null : bouton('Réessayer', () => { fermerFiche(); void arreterMessages(jeton, parLien); }, 'fort'), bouton('Continuer', () => { fermerFiche(); setTimeout(menu, 350); }, fait ? 'fort' : undefined)));
+      el('p', {}, fait ? (duPilote && !a ? `La page de ${chauffeur.nom} reste ouverte pour vos prochains trajets.` : `${chauffeur.nom} reste dans vos chauffeurs : sa page vous attend ici.`) : 'Votre demande n’est pas partie. Réessayez dans un instant.'),
+      choix(fait ? null : bouton('Réessayer', () => { fermerFiche(); void arreterMessages(jeton, parLien, duPilote); }, 'fort'), bouton('Continuer', () => { fermerFiche(); setTimeout(menu, 350); }, fait ? 'fort' : undefined)));
+    fermable(() => setTimeout(menu, 350));
+  }
+
+  /**
+   * Le client confirme, par le lien de son e-mail, qu'il veut recevoir les messages de son chauffeur
+   * (P1). Son accord ne compte qu'après ce clic. La base répond « non » s'il les a arrêtés depuis.
+   */
+  async function confirmerMessages(jeton) {
+    let fait = null;
+    try { fait = (await appeler('confirmer_messages_chauffeur', { p_jeton: jeton })) === true; } catch { fait = null; }
+    const a = lAjout();
+    if (fait && a && a.jeton === jeton) noterAjout({ ...a, messages: true });
+    else if (fait && !a) noterAjout({ jeton, le: null, messages: true });
+    if (fait) V().titre('C’est noté.', ''); else V().titre('Votre demande', fait === null ? 'n’est pas partie.' : 'n’a pas abouti.');
+    ouvrirFiche(el('h2', {}, fait ? `Vous recevrez les messages de ${chauffeur.nom}` : fait === null ? 'Pas de connexion ?' : 'Ce lien ne sert plus'),
+      el('p', {}, fait ? 'Deux par mois au plus. Chaque message porte un lien pour arrêter.'
+        : fait === null ? 'Votre demande n’est pas partie. Réessayez dans un instant.'
+          : `Vous aviez arrêté ses messages : rien ne vous sera envoyé. ${chauffeur.nom} reste dans vos chauffeurs.`),
+      choix(fait === null ? bouton('Réessayer', () => { fermerFiche(); void confirmerMessages(jeton); }, 'fort') : null, bouton('Continuer', () => { fermerFiche(); setTimeout(menu, 350); }, fait === null ? undefined : 'fort')));
     fermable(() => setTimeout(menu, 350));
   }
 
@@ -1937,6 +1958,18 @@
       return;
     }
     if (!recu || typeof recu.nom !== 'string') {
+      // La page n'est plus en ligne, mais un « ne plus recevoir » venu d'un e-mail doit quand même être noté.
+      const cleArret = [[adresse.get('x'), 'arreter_messages_chauffeur'], [adresse.get('y'), 'arreter_messages_pilote']]
+        .find(([c]) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test((c ?? '').trim().toLowerCase()));
+      if (cleArret) {
+        try {
+          await appeler(cleArret[1], { p_jeton: cleArret[0].trim().toLowerCase() });
+          absent('C’est noté.', '', 'Vous ne recevrez plus ses messages.');
+        } catch {
+          absent('Votre demande', 'n’est pas partie.', 'Rouvrez le lien de l’e-mail dans un instant.', true);
+        }
+        return;
+      }
       absent('Cette page', 'n’est plus en ligne.', 'Demandez à votre chauffeur de vous remontrer son QR code.');
       return;
     }
@@ -1966,6 +1999,15 @@
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(arret)) {
       try { history.replaceState(null, '', adressePage(revient ? 'r=1' : '')); } catch { /* adresse inchangée */ }
       void arreterMessages(arret, true);
+      return;
+    }
+    // Les deux liens du pilote (P1) : « ok » confirme l'accord aux messages, « y » arrête ceux du pilote.
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    const accord = (adresse.get('ok') ?? '').trim().toLowerCase();
+    const arretPilote = (adresse.get('y') ?? '').trim().toLowerCase();
+    if (UUID.test(accord) || UUID.test(arretPilote)) {
+      try { history.replaceState(null, '', adressePage(revient ? 'r=1' : '')); } catch { /* adresse inchangée */ }
+      if (UUID.test(arretPilote)) void arreterMessages(arretPilote, true, true); else void confirmerMessages(accord);
       return;
     }
     const cle = (adresse.get('b') ?? '').trim().toLowerCase();

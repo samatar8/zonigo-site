@@ -747,7 +747,14 @@ async function pagePagesClients() {
     dire(nombre > 0 ? 'Le client est effacé.' : 'Aucun client avec cette adresse.');
     await ouvrir('pages');
   };
+  // Pilote automatique (décision P1) : des nombres seulement, ni prénom ni adresse.
+  const pilote = await faire('bo_pilote').catch(() => null);
+  const blocPilote = pilote ? [
+    section('Pilote automatique', 'Les messages envoyés aux clients au nom de leur chauffeur (merci après la course, bienvenue). Sur 30 jours. Deux par mois au plus par client. Pour tout couper : réglage « Pilote automatique ».'),
+    tableau(['', 'Nombre'], [['Chauffeurs qui l’ont allumé', String(pilote.chauffeurs_allumes)], ['Mercis envoyés', String(pilote.mercis)], ['Bienvenues envoyées', String(pilote.bienvenues)], ['Envois ratés', String(pilote.echecs)], ['En attente d’envoi', String(pilote.en_attente)], ['Envoyés sur 24 heures', String(pilote.envoyes_24h)], ['Clients qui ont confirmé vouloir les messages', `${pilote.clients_confirmes} sur ${pilote.clients_ajoutes}`], ['Clients qui ont dit stop', String(pilote.refus)]], 'Rien.'),
+  ] : [];
   return [
+    ...blocPilote,
     el('p', { class: 'doux' }, 'Les fiches que les chauffeurs montrent à leurs clients. Tu vois le nombre d’avis, de réservations et de clients qui ont ajouté le chauffeur, et si le chauffeur a réglé son propre tarif, pas leur contenu : seul le chauffeur les lit.'),
     tableau(['Chauffeur', 'Lien', 'Véhicule', 'Photo et mot d’accueil', 'Avis', 'Réservations', 'Ajouts', 'État', ''], pages.map((p) => [
       nomme(p.pseudo, `@${p.identifiant}, affiché « ${p.nom} »`, `Créée le ${jour(p.cree_le.slice(0, 10))}`),
@@ -1288,7 +1295,7 @@ async function pageSources() {
 // --- Réglages ---------------------------------------------------------------------------------------------
 
 const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres'], ['toilettes_', 'Toilettes'], ['activite_', 'Écran verrouillé'], ['analyse_', 'Analyse d’une course'], ['question_', 'Questions entre collègues'], ['emails_', 'E-mails de la sortie'], ['chiffres_', 'Résumé du matin'], ['pilotage_', 'Pilotage'], ['publications_', 'Pilotage'], ['assistant_', 'Claude dans le back-office']];
-const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'analyse_course', 'analyse_encadre_serveur', 'question_collegue_active', 'emails_sortie_actif', 'base_secteurs_actif', 'passage_course_actif', 'passage_annulation_client', 'commission_suivi_actif', 'groupes_actif', 'anteriorite_active', 'chiffres_pilotage_actif', 'pilotage_claude_actif', 'assistant_actif'];
+const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'analyse_course', 'analyse_encadre_serveur', 'question_collegue_active', 'emails_sortie_actif', 'base_secteurs_actif', 'passage_course_actif', 'passage_annulation_client', 'commission_suivi_actif', 'groupes_actif', 'anteriorite_active', 'pilote_actif', 'chiffres_pilotage_actif', 'pilotage_claude_actif', 'assistant_actif'];
 const protege = (r) => /^(conservation_|point_de_vigilance)/.test(r.cle) || typeof r.valeur !== 'number';
 
 /**
