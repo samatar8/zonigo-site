@@ -1096,12 +1096,12 @@ function graphiqueIA(jours) {
   const fin = new Date(`${aujourdhui()}T12:00:00Z`).getTime();
   const liste = Array.from({ length: 30 }, (_, i) => {
     const id = new Date(fin - (29 - i) * 86_400_000).toISOString().slice(0, 10);
-    const { veille = 0, copilote = 0 } = parJour.get(id) ?? {};
-    return { id, veille, copilote, total: veille + copilote };
+    const { veille = 0, copilote = 0, assistant = 0 } = parJour.get(id) ?? {};
+    return { id, veille, copilote, assistant, total: veille + copilote + assistant };
   });
   const plusHaut = Math.max(0.01, ...liste.map((j) => j.total));
   const centimes = (n) => (n > 0 && n < 0.01 ? 'moins de 0,01 $' : dollars(n));
-  const enMots = (j) => `${jour(j.id)} : ${centimes(j.total)}, dont ${centimes(j.veille)} pour les événements et ${centimes(j.copilote)} pour ZoniGo IA`;
+  const enMots = (j) => `${jour(j.id)} : ${centimes(j.total)}, dont ${centimes(j.veille)} pour les événements, ${centimes(j.copilote)} pour ZoniGo IA et ${centimes(j.assistant)} pour Claude`;
   const detail = el('p', { class: 'petit', 'aria-live': 'polite' }, enMots(liste.at(-1)));
   const colonnes = liste.map((j, i) => {
     const barre = el('i');
@@ -1131,8 +1131,8 @@ async function pageCouts() {
   const construction = r.offres.filter((o) => o.groupe === 'construction');
 
   // IA : déjà dépensé ce mois-ci, puis prévision au même rythme.
-  const ia = { veille: Number(r.ia.veille?.cout ?? 0), copilote: Number(r.ia.copilote?.cout ?? 0) };
-  const iaMois = enEuros(ia.veille + ia.copilote, 'USD');
+  const ia = { veille: Number(r.ia.veille?.cout ?? 0), copilote: Number(r.ia.copilote?.cout ?? 0), assistant: Number(r.ia.assistant?.cout ?? 0) };
+  const iaMois = enEuros(ia.veille + ia.copilote + ia.assistant, 'USD');
   const maintenant = new Date();
   const debutMois = Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), 1);
   const finMois = Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth() + 1, 1);
@@ -1140,9 +1140,9 @@ async function pageCouts() {
   const mesures = (Date.now() - Math.max(debutMois, depuisIA)) / 86_400_000;
   const restants = (finMois - Date.now()) / 86_400_000;
   const prevoir = (c, plafond = Infinity) => Math.min(plafond, c + (c / mesures) * restants);
-  const plafondVeille = r.jauges.find((j) => j.id === 'ia_veille')?.limite ?? Infinity;
+  const plafondIA = (f) => r.jauges.find((j) => j.id === `ia_${f}`)?.limite ?? Infinity;
   const fixe = somme(app.map(parMois));
-  const prevu = (Date.now() - depuisIA) / 86_400_000 < JOURS_AVANT_PREVISION || mesures < 2 ? null : fixe + enEuros(prevoir(ia.veille, plafondVeille) + prevoir(ia.copilote), 'USD');
+  const prevu = (Date.now() - depuisIA) / 86_400_000 < JOURS_AVANT_PREVISION || mesures < 2 ? null : fixe + enEuros(prevoir(ia.veille, plafondIA('veille')) + prevoir(ia.copilote) + prevoir(ia.assistant, plafondIA('assistant')), 'USD');
 
   // Mois par mois : ce qui a vraiment été payé.
   const parMoisPaye = new Map();
@@ -1161,7 +1161,7 @@ async function pageCouts() {
   const ceMois = fixe + iaMois;
 
   const prixDe = (o) => {
-    if (aUsage(o)) return nomme(dollars(ia.veille + ia.copilote), 'ce mois-ci, à l’usage');
+    if (aUsage(o)) return nomme(dollars(ia.veille + ia.copilote + ia.assistant), 'ce mois-ci, à l’usage');
     if (o.prix === null) return etiquette('Prix à compléter', 'alerte');
     if (Number(o.prix) === 0) return el('span', { class: 'ok' }, 'Gratuit');
     const prochain = o.depuis && o.periode === 'an' ? moisPayes(o).length : 0;
@@ -1208,6 +1208,7 @@ async function pageCouts() {
     tableau(['Fonction', 'Ce mois-ci', 'Utilisation', 'En moyenne'], [
       ['veille', 'Mise à jour des événements', (f) => `${nombre(f.appels, 'page lue', 'pages lues')}, ${nombre(f.recherches, 'recherche')}`, 'par page'],
       ['copilote', 'Conseils de ZoniGo IA', (f) => nombre(f.appels, 'conseil'), 'par conseil'],
+      ['assistant', 'Claude dans le back-office', (f) => nombre(f.appels, 'réponse'), 'par réponse'],
     ].map(([id, nom, utilise, unite]) => {
       const f = r.ia[id] ?? { cout: 0, appels: 0, recherches: 0 };
       return [el('span', { class: 'fort' }, nom), dollars(f.cout), utilise(f), f.appels ? `${((f.cout / f.appels) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} centime ${unite}` : ''];
@@ -1286,8 +1287,8 @@ async function pageSources() {
 
 // --- Réglages ---------------------------------------------------------------------------------------------
 
-const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres'], ['toilettes_', 'Toilettes'], ['activite_', 'Écran verrouillé'], ['analyse_', 'Analyse d’une course'], ['question_', 'Questions entre collègues'], ['emails_', 'E-mails de la sortie'], ['chiffres_', 'Résumé du matin'], ['pilotage_', 'Pilotage'], ['publications_', 'Pilotage']];
-const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'analyse_course', 'analyse_encadre_serveur', 'question_collegue_active', 'emails_sortie_actif', 'base_secteurs_actif', 'passage_course_actif', 'passage_annulation_client', 'commission_suivi_actif', 'groupes_actif', 'chiffres_pilotage_actif', 'pilotage_claude_actif'];
+const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres'], ['toilettes_', 'Toilettes'], ['activite_', 'Écran verrouillé'], ['analyse_', 'Analyse d’une course'], ['question_', 'Questions entre collègues'], ['emails_', 'E-mails de la sortie'], ['chiffres_', 'Résumé du matin'], ['pilotage_', 'Pilotage'], ['publications_', 'Pilotage'], ['assistant_', 'Claude dans le back-office']];
+const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'analyse_course', 'analyse_encadre_serveur', 'question_collegue_active', 'emails_sortie_actif', 'base_secteurs_actif', 'passage_course_actif', 'passage_annulation_client', 'commission_suivi_actif', 'groupes_actif', 'chiffres_pilotage_actif', 'pilotage_claude_actif', 'assistant_actif'];
 const protege = (r) => /^(conservation_|point_de_vigilance)/.test(r.cle) || typeof r.valeur !== 'number';
 
 /**
@@ -1362,7 +1363,7 @@ const ACTIONS = {
   source_reprendre: 'Page reprise', veille_lancee: 'Passage lancé', reglage: 'Réglage changé', avis_traite: 'Feedback traité',
   offre_modifiee: 'Offre modifiée', page_client_cachee: 'Page d’un chauffeur cachée', page_client_montree: 'Page d’un chauffeur remontrée', page_client_lien: 'Lien d’un chauffeur remplacé', groupe_supprime: 'Groupe de chauffeurs supprimé',
   manifestation_publie: 'Manifestation publiée', manifestation_masque: 'Manifestation cachée', manifestation_a_verifier: 'Manifestation remise à vérifier',
-  pilotage_ajoute: 'Fiche ajoutée', pilotage_modifie: 'Fiche modifiée', pilotage_efface: 'Fiche effacée', pilotage_claude: 'Fiche rangée par Claude', cap_change: 'Cap changé',
+  pilotage_ajoute: 'Fiche ajoutée', pilotage_modifie: 'Fiche modifiée', pilotage_efface: 'Fiche effacée', pilotage_claude: 'Fiche rangée par Claude', pilotage_assistant: 'Tâche rangée par Claude, à ta demande', cap_change: 'Cap changé',
   email_sortie_efface: 'E-mail de la sortie effacé', code_pilotage_cree: 'Code du résumé du matin créé', code_pilotage_supprime: 'Code du résumé du matin supprimé',
   fonctionnalite_ajoutee: 'Idée ajoutée', fonctionnalite_modifiee: 'Fonctionnalité modifiée',
   avis_a_traiter: 'Feedback remis à traiter', compte_supprime_par_chauffeur: 'Compte supprimé par le chauffeur',
