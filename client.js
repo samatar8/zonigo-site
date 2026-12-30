@@ -1662,6 +1662,7 @@
     let r;
     try {
       r = await appeler('suivre_reservation', { p_jeton: suivi.jeton });
+      if (r && r.code_origine === code) transmis.add(suivi.jeton);
     } catch {
       if (etat !== 'suivi') return;
       V().titre('Pas de', 'connexion.');
@@ -1698,6 +1699,9 @@
       if (oui) { void suivreReservation(); return; }
       oublierSuivi(suivi.jeton); statutVu = ''; fermerFiche(); V().eteindre(); setTimeout(menu, 350);
     };
+    // Règle entre chauffeurs (C6) : la demande a été transmise au premier chauffeur du client. On le dit, avec son nom.
+    const transmise = (x) => (x.transmise_par && x.chauffeur
+      ? el('p', {}, `${x.transmise_par} a transmis votre demande à ${x.chauffeur}, votre premier chauffeur, qui vous conduira. Même trajet, même heure, même prix.`) : null);
     const appelerChauffeur = chauffeur.telephone ? el('a', { class: 'bouton', href: 'tel:' + chauffeur.telephone }, `Appeler ${chauffeur.nom}`) : null;
     // Refermer la feuille ramène à l'accueil, d'où « Ma réservation » la rouvre.
     // Pendant que le chauffeur finalise ou répond : trois petits jeux, puis retour à cette réservation.
@@ -1719,19 +1723,22 @@
       const dejaVue = auRetour;
       // Course confiée à un collègue (C3) : le nom du chauffeur du client reste devant, et on dit qui vient.
       if (r.assure_par) V().titre(`Votre trajet avec ${chauffeur.nom},`, `assuré par ${r.assure_par}.`);
+      // Demande transmise au premier chauffeur du client (C6) : on dit qui vient.
+      else if (r.transmise_par && r.chauffeur) V().titre(`À ${r.quand.split(' ')[0]}${qui}.`, `${r.chauffeur} sera là.`);
       else if (dejaVue) V().titre(`${SALUT}${qui}.`, compteARebours(r));
       else V().titre(`À ${r.quand.split(' ')[0]}${qui}.`, `${chauffeur.nom} sera là.`);
       if (suivi.vue !== true) noterSuivi(suivi.jeton, { vue: true });
       contenu = [el('h2', {}, 'Réservation finalisée'), resume,
         r.assure_par ? el('p', {}, `${chauffeur.nom} ne peut pas assurer ce trajet et a choisi ${r.assure_par}, ${r.assure_confiance === false ? 'un collègue' : 'un collègue de confiance'}, pour vous conduire. Même trajet, même heure, même prix.`) : null,
-        r.voiture ? el('p', { class: 'voiture' }, el('small', {}, r.assure_par ? `Votre chauffeur ce jour-là : ${r.assure_par}` : 'Votre voiture'), r.voiture, r.plaque ? el('span', { class: 'immat' }, r.plaque) : null) : null,
+        transmise(r),
+        r.voiture ? el('p', { class: 'voiture' }, el('small', {}, r.assure_par || r.chauffeur ? `Votre chauffeur ce jour-là : ${r.assure_par || r.chauffeur}` : 'Votre voiture'), r.voiture, r.plaque ? el('span', { class: 'immat' }, r.plaque) : null) : null,
         trajetsFaits(r.rang),
         // Le merci (K17) : dit une fois, quand le client découvre sa réservation finalisée.
         dejaVue ? null : el('p', { class: 'merci' }, el('b', {}, `Merci${qui}.`), 'Vous faites travailler directement un chauffeur indépendant.'),
         // Le bon de commande passe devant dès qu'il est prêt (identité du chauffeur écrite).
         choix(r.bon ? bouton('Mon bon de commande', () => { clearTimeout(veille); void voirBon(suivi.jeton, () => void suivreReservation()); }, 'fort') : null,
           // Au retour du client, le calendrier a déjà été proposé : il laisse la place.
-          dejaVue ? null : bouton('Ajouter à mon calendrier', () => calendrier(r), r.bon ? undefined : 'fort'), appelerChauffeur,
+          dejaVue ? null : bouton('Ajouter à mon calendrier', () => calendrier(r), r.bon ? undefined : 'fort'), r.chauffeur ? null : appelerChauffeur,
           autreTrajet(dejaVue && !r.bon ? 'fort' : undefined),
           // Le client reste libre : si ce changement ne lui convient pas, il annule ici (C3).
           r.annulable ? bouton('Annuler cette réservation', () => { clearTimeout(veille); annulerReservation(suivi, r); }) : null)];
@@ -1778,8 +1785,11 @@
       V().eteindre();
       V().titre(`C’est noté${qui}.`, 'Dernière étape.');
       contenu = [el('h2', {}, 'Réservation enregistrée'), resume,
-        el('p', {}, `${chauffeur.nom} finalise votre réservation. Votre confirmation arrive ici.`),
+        transmise(r),
+        el('p', {}, `${r.chauffeur || chauffeur.nom} finalise votre réservation. Votre confirmation arrive ici.`),
         jouerEnAttendant(),
+        // Le client reste libre : si ce changement ne lui convient pas, il annule ici (C6).
+        r.chauffeur && r.annulable ? choix(bouton('Annuler cette réservation', () => { clearTimeout(veille); annulerReservation(suivi, r); })) : null,
         autreTrajet('lien'),
         lienFidelite(suivi.prenom)];
       // On relit toutes les 20 secondes tant que la page est regardée.
@@ -1788,7 +1798,7 @@
     // Une relecture qui ne change rien ne rejoue pas la feuille.
     statutVu = r.statut;
     // Une course confiée ou reprise sous les yeux du client change la feuille (C3) : elle entre dans la signature.
-    const signature = suivi.jeton + r.statut + r.quand + (r.bon ? 'b' : '') + (r.rang ?? '') + (r.assure_par ?? '') + (r.annulable ? 'a' : '');
+    const signature = suivi.jeton + r.statut + r.quand + (r.bon ? 'b' : '') + (r.rang ?? '') + (r.assure_par ?? '') + (r.chauffeur ?? '') + (r.annulable ? 'a' : '');
     if (fiche.dataset.suivi === signature && fiche.classList.contains('ouverte')) { etat = 'suivi'; return; }
     setTimeout(() => {
       if (etat !== 'suivi') return;   // le client est parti ailleurs pendant la lecture
@@ -1835,15 +1845,18 @@
       oublierSuivi(suivi.jeton); statutVu = ''; V().eteindre();
       V().titre('C’est annulé.', 'Rien n’est réservé.');
       ouvrirFiche(el('h2', {}, 'Réservation annulée'),
-        el('p', {}, `${chauffeur.nom} et ${r.assure_par} sont prévenus. Vous pouvez réserver un autre moment avec ${chauffeur.nom}.`),
+        el('p', {}, r.assure_par ? `${chauffeur.nom} et ${r.assure_par} sont prévenus. Vous pouvez réserver un autre moment avec ${chauffeur.nom}.` : `${r.chauffeur} est prévenu. Vous pouvez réserver un autre moment avec ${chauffeur.nom}.`),
         choix(chauffeur.reservation ? bouton('Choisir un autre moment', () => { fermerFiche(); setTimeout(lancerTrajet, 350); }, 'fort') : null));
       fermable(() => setTimeout(menu, 350));
     }, 'fort');
     ouvrirFiche(el('h2', {}, 'Annuler cette réservation ?'),
-      el('p', {}, `Votre trajet de ${r.quand} avec ${r.assure_par} sera annulé. ${chauffeur.nom} et ${r.assure_par} seront prévenus.`),
+      el('p', {}, r.assure_par ? `Votre trajet de ${r.quand} avec ${r.assure_par} sera annulé. ${chauffeur.nom} et ${r.assure_par} seront prévenus.` : `Votre trajet de ${r.quand} avec ${r.chauffeur} sera annulé. ${r.chauffeur} sera prévenu.`),
       alerte, choix(oui, bouton('Garder ma réservation', () => { fermerFiche(); retour(); })));
     fermable(retour);
   }
+
+  // Les réservations faites sur cette page puis transmises au premier chauffeur du client (C6).
+  const transmis = new Set();
 
   async function voirBon(jeton, retour) {
     oterAppat();   // le bouton de jeu de l'accueil ne reste pas posé sur le bon
@@ -1852,7 +1865,8 @@
     try { b = await appeler('lire_bon_commande', { p_jeton: jeton }); } catch { b = undefined; }
     const fermeture = () => setTimeout(retour, 350);
     // Un bon établi par un autre chauffeur n'a rien à faire sur cette page.
-    if (b && b.code !== code) b = null;
+    // Sauf une demande transmise au premier chauffeur du client (C6) : elle a été faite ici, le bon est au nom de celui qui vient.
+    if (b && b.code !== code && !transmis.has(jeton)) b = null;
     if (!b) {
       // Effacé, ou pas encore établi : on le dit simplement, sans oublier la clé (il peut arriver plus tard).
       ouvrirFiche(el('h2', {}, b === null ? 'Ce bon n’est pas disponible' : 'Pas de connexion ?'),
@@ -1961,7 +1975,8 @@
       // La clé quitte l'adresse une fois lue, sans toucher au reste (« r=1 » reste s'il y était).
       try { history.replaceState(null, '', adressePage(revient ? 'r=1' : '')); } catch { /* adresse inchangée */ }
       // Un lien d'un autre chauffeur, ouvert avec le code de celui-ci : on l'ignore.
-      if (r && r.code !== code) r = null;
+      if (r && r.code !== code && r.code_origine !== code) r = null;
+      if (r && r.code_origine === code) transmis.add(cle);
       if (r && new Date(r.moment).getTime() >= Date.now() - 3 * 3600000) {
         // Cette réservation passe en dernier (c'est elle qu'on montre), même si le téléphone la suivait déjà.
         const connu = lesSuivis().find((s) => s.jeton === cle);
