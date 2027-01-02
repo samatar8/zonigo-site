@@ -11,12 +11,13 @@
 <!-- Page d'attente (demandes de Sam, 24 et 27/12/2026) : le site de présentation est hors ligne jusqu'au
      lancement sur les stores. « On arrive bientôt. », une voiture à conduire (/attente.js), un e-mail pour être
      prévenu, les deux réseaux, et un petit bouton vers les trois mini-jeux (/jeux-client.js, partagés avec la page du client).
+     Une partie fait gagner (décision W5) : la clé de l'app dans le coffre, pour y entrer avant la sortie.
      Le formulaire et l'ouverture des jeux sont dans /attente-inscription.js, l'apparence dans /attente.css.
      index.html, rejoindre.html et invitation.html sont trois copies exactes : les modifier ensemble.
      Pour remettre l'ancien site : décision W3 de docs/decisions.md.
      Aucun cookie, aucune ressource extérieure, sauf la base de ZoniGo : l'e-mail envoyé (décision W4) et le
      compteur de visites (W2). Après un changement d'un fichier, changer son « ?v= ». -->
-<link rel="stylesheet" href="/attente.css?v=20261227-3">
+<link rel="stylesheet" href="/attente.css?v=20261231-2">
 </head>
 <body>
 <canvas id="ville" aria-hidden="true"></canvas>
@@ -45,19 +46,21 @@
   </nav>
 
   <!-- Le même bouton que sur la page du client : il ouvre le choix du jeu, la ville continue de vivre derrière. -->
-  <button type="button" id="jouer" aria-label="Jouer à un mini-jeu">
+  <button type="button" id="jouer" aria-describedby="jouerMot">
     <svg viewBox="0 0 44 28" aria-hidden="true"><rect class="corps" x="1" y="1" width="42" height="26" rx="13"/><path class="croix" d="M14 8v12M8 14h12"/><circle class="point" cx="29" cy="17" r="2.6"/><circle class="point" cx="35" cy="11" r="2.6"/></svg>
-    <span class="mots"><b>Joue</b><small>3 mini-jeux</small></span>
+    <span class="mots"><b>Joue</b><small id="jouerMot">gagne ta clé</small></span>
   </button>
 </div>
 </main>
 
 <dialog id="choix" aria-labelledby="choixTitre">
-  <h2 id="choixTitre">Choisis ton jeu</h2>
-  <button type="button" class="jeu" data-jeu="express"><b>Chauffeur express</b><span>Change de voie, prends les clients.</span></button>
-  <button type="button" class="jeu" data-jeu="dernier"><b>Dernier client</b><span>Touche les clients avant qu’ils partent.</span></button>
-  <button type="button" class="jeu" data-jeu="creneau"><b>Créneau parfait</b><span>Touche au bon moment pour te garer.</span></button>
-  <button type="button" id="fermer">Fermer</button>
+  <h2 id="choixTitre">Joue, gagne la clé de l’app</h2>
+  <p id="choixMot">Une partie suffit. Tu entres dans l’app quelques jours avant la sortie, sur iPhone.</p>
+  <button type="button" class="jeu" data-jeu="express"><span class="auto express" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 5 32 33H8Z" fill="#FF8A3D"/><path d="M15 17h10M12.5 25h15" stroke="#fff" stroke-width="4"/></svg></span><span class="mots"><b>Chauffeur express</b><small>Prends les clients, évite les travaux</small></span></button>
+  <button type="button" class="jeu" data-jeu="dernier"><span class="auto dernier" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="13" r="7" fill="#0A0F1E"/><path d="M7 35Q7 22 20 22T33 35Z" fill="#0A0F1E"/></svg></span><span class="mots"><b>Dernier client</b><small>Attrape-les avant qu’ils partent</small></span></button>
+  <button type="button" class="jeu" data-jeu="creneau"><span class="auto creneau" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M15 33V8h7a7.5 7.5 0 0 1 0 15h-7" fill="none" stroke="#fff" stroke-width="5.5"/></svg></span><span class="mots"><b>Créneau parfait</b><small>Gare-toi au bon moment</small></span></button>
+  <button type="button" id="sansJouer" class="lien">Avoir ma clé sans jouer</button>
+  <button type="button" id="fermer" class="lien">Fermer</button>
 </dialog>
 
 <!-- Une partie : tout l'écran, par-dessus la page. Le compteur bouge sans cesse, il n'est donc pas lu à voix haute. -->
@@ -69,19 +72,43 @@
     <div class="hud" aria-hidden="true"><div><span id="jeuMot">Clients</span><b id="jeuScore">0</b></div><div><span id="jeuMilieuMot">Temps</span><b id="jeuMilieu"></b></div><div><span>Record</span><b id="jeuRecord">—</b></div></div>
   </header>
   <canvas id="jeux" tabindex="-1" aria-label="Le jeu en cours. Il se joue au doigt ou au clavier."></canvas>
-  <div id="bilan" hidden>
-    <h3 id="bilanTitre" tabindex="-1"></h3>
-    <p id="bilanMot"></p>
-    <button type="button" id="rejouer" class="fort">Rejouer</button>
-    <button type="button" id="prevenir">Préviens-moi de la sortie</button>
-    <button type="button" id="autreJeu">Choisir un autre jeu</button>
+</dialog>
+
+<!-- Ce que la partie a fait gagner, par-dessus la ville : la clé de l'app, dans le coffre. -->
+<dialog id="gain" aria-labelledby="gainTitre">
+  <h2 id="gainTitre" tabindex="-1"><span id="gainHaut"></span> <span id="gainBas" class="jaune"></span></h2>
+  <!-- La voiture vue de derrière : le coffre s'ouvre, la clé est dedans. -->
+  <svg id="coffre" viewBox="0 0 300 236" aria-hidden="true">
+    <defs><radialGradient id="lueur" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#FFE9B8" stop-opacity=".95"/><stop offset=".5" stop-color="#FFC454" stop-opacity=".45"/><stop offset="1" stop-color="#FFC454" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="150" cy="222" rx="128" ry="11" opacity=".45"/>
+    <ellipse class="lueur" cx="150" cy="105" rx="150" ry="104" fill="url(#lueur)"/>
+    <path d="M44 190h34v32H44zM222 190h34v32h-34z" fill="#05070F"/>
+    <g class="hayon"><path d="M72 50 60 112M228 50l12 62" stroke="#B9C3E6" stroke-width="6" stroke-linecap="round"/><path d="M66 44Q70 12 96 9h108q26 3 30 35l-8 6H74Z" fill="#F4F6FF" stroke="#B9C3E6" stroke-width="3"/><path d="M88 40q3-19 16-21h92q13 2 16 21Z" fill="#1B2546"/><path d="M143 9h14v10h-14z" fill="#2557D6"/></g>
+    <path d="M38 124q4-20 24-20h176q20 0 24 20l4 54q1 22-20 24H54q-21-2-20-24Z" fill="#F4F6FF"/>
+    <path d="M66 104h168l-8 50q-1 6-8 6H82q-7 0-8-6Z" fill="#7A5B1E"/>
+    <g class="cadeau"><g transform="rotate(-14 150 112)"><circle cx="92" cy="112" r="15" fill="none" stroke="#F4F6FF" stroke-width="5"/><path d="M204 104h44v7h-7v7h-7v-7h-6v10h-7v-10h-17Z" fill="#DDE4FF" stroke="#0A0F1E" stroke-width="2"/><rect x="102" y="84" width="104" height="56" rx="22" fill="#2557D6" stroke="#F4F6FF" stroke-width="4"/><text x="137" y="124" text-anchor="middle">Z</text><path d="M166 104v-5a7 7 0 0 1 14 0v5M162 104h22v17h-22Z" fill="none" stroke="#FFC454" stroke-width="4" stroke-linejoin="round"/></g></g>
+    <path d="M34 150h232l1 28q0 22-21 24H54q-20-2-20-24Z" fill="#F4F6FF"/><path d="M34 151h232M58 192h184" stroke="#B9C3E6" stroke-width="3" stroke-linecap="round"/>
+    <path d="M45 122h16q7 0 7 7v10q0 7-7 7H45q-7 0-7-7v-10q0-7 7-7M239 122h16q7 0 7 7v10q0 7-7 7h-16q-7 0-7-7v-10q0-7 7-7" fill="#FF5A5F"/>
+  </svg>
+  <div class="feuille">
+    <h3 id="gainNom"></h3>
+    <p id="gainMot"></p>
+    <form id="garder" method="post" novalidate>
+      <label class="cache" for="emailCle">Ton e-mail</label>
+      <input id="emailCle" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="ton@email.fr" aria-describedby="erreurCle mentionCle" required>
+      <input class="piege" name="site" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p id="erreurCle" class="erreur" role="alert"></p>
+      <button type="submit" id="garderBouton" class="fort" disabled>Garder ma clé</button>
+      <p id="mentionCle">Ton e-mail sert à t’envoyer ton accès et à t’écrire pour la sortie. <a href="/confidentialite#sortie">Confidentialité</a></p>
+    </form>
+    <div class="liens"><button type="button" id="changer" class="lien" hidden>Changer d’e-mail</button><button type="button" id="rejouer" class="lien">Rejouer</button><button type="button" id="accueil" class="lien">Revenir à l’accueil</button></div>
   </div>
 </dialog>
 
 <noscript><style>#inscription, #jouer { display:none; }</style></noscript>
 <script src="/attente.js?v=20261227-4"></script>
 <script src="/compteur.js?v=20261227-2" defer></script>
-<script src="/attente-inscription.js?v=20261227-2" defer></script>
+<script src="/attente-inscription.js?v=20261231-2" defer></script>
 <script src="/jeux-client.js?v=20261227-2" defer></script>
 </body>
 </html>

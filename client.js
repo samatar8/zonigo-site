@@ -38,7 +38,7 @@
   const MANQUES = { conduite: 'La conduite', voiture: 'La voiture', ponctualite: 'La ponctualité', autre: 'Autre chose' };
 
   const $ = (id) => document.getElementById(id);
-  const fiche = $('fiche'), guide = $('guide');
+  const fiche = $('fiche'), guide = $('guide'), coffre = $('coffre');
   const poses = [...document.querySelectorAll('#avis .pose')], plaques = poses.map((p) => p.firstElementChild);
   const poseEtiquette = $('poseEtiquette'), etiquette = $('etiquette');
   const V = () => window.__ville;
@@ -228,6 +228,22 @@
   const garderCadeau = (oui) => { try { localStorage.setItem(CLE_CADEAU(), oui ? '1' : '0'); } catch { /* navigation privée */ } };
   /** Ce client peut-il encore gagner le cadeau ? Pas s'il l'a déjà (gagné ou servi), ni s'il a déjà réservé ici. */
   const cadeauAGagner = () => chauffeur.cadeau > 0 && chauffeur.reservation === true && !cadeauServi() && !aCadeau() && !lesSuivis().length && !lesBons().length;
+
+  // L'attention à bord (W6) : ce que les jeux font gagner à tous les autres clients, pour leur prochain trajet. Le
+  // chauffeur choisit celles qu'il offre. Gardée sur le téléphone, puis inscrite sur la réservation dès qu'il y en a une.
+  const ATTENTIONS = {
+    musique: { nom: 'Votre musique', ligne: 'Votre musique à bord' },
+    eau: { nom: 'Une bouteille d’eau', ligne: 'Une bouteille d’eau à bord' },
+    arret: { nom: 'Un arrêt en route', ligne: 'Un arrêt en route' },
+  };
+  const CLE_ATTENTION = () => 'zonigo.attention.' + code;
+  const attentionsOffertes = () => (Array.isArray(chauffeur.attentions) ? chauffeur.attentions.filter((a) => Object.hasOwn(ATTENTIONS, a)) : []);
+  const attentionGardee = () => { try { const a = localStorage.getItem(CLE_ATTENTION()); return attentionsOffertes().includes(a) ? a : null; } catch { return null; } };
+  // Les réservations qui ne peuvent pas porter d'attention (la base a dit non) : on n'y propose plus d'en gagner.
+  const sansAttention = new Set();
+  const garderAttention = (a) => { try { if (a) localStorage.setItem(CLE_ATTENTION(), a); else localStorage.removeItem(CLE_ATTENTION()); } catch { /* navigation privée */ } };
+  /** Ce qu'une partie jouée depuis l'accueil fait gagner : la remise de bienvenue d'abord, sinon une attention. */
+  const aGagner = () => (cadeauAGagner() ? 'remise' : chauffeur.reservation === true && attentionsOffertes().length && !attentionGardee() ? 'attention' : null);
 
   const initiale = () => (Array.from(chauffeur.nom.trim())[0] ?? '?').toUpperCase();
   /** « 06 12 34 56 78 » pour un numéro français, sinon tel quel. */
@@ -478,8 +494,8 @@
   // Refermer une feuille (K8) : plus de bouton « Fermer ». On touche la poignée en haut de la feuille,
   // on glisse la feuille vers le bas, ou on touche la ville. `aLaFermeture` dit ce qui se passe ensuite.
   let aLaFermeture = null, villeFerme = false;
-  function ouvrirFiche(...contenu) { clearTimeout(tourParcours); aLaFermeture = null; fiche.classList.remove('parcours', 'papier', 'sous'); fiche.replaceChildren(...contenu.flat(Infinity).filter(Boolean)); fiche.classList.add('ouverte'); etat = 'question'; }
-  function fermerFiche() { if (document.activeElement) document.activeElement.blur(); fiche.classList.remove('ouverte'); }
+  function ouvrirFiche(...contenu) { clearTimeout(tourParcours); aLaFermeture = null; fiche.classList.remove('parcours', 'papier', 'sous'); fiche.replaceChildren(...contenu.flat(Infinity).filter(Boolean)); fiche.classList.add('ouverte'); etat = 'question'; coffre.toggleAttribute('hidden', true); }
+  function fermerFiche() { coffre.toggleAttribute('hidden', true); if (document.activeElement) document.activeElement.blur(); fiche.classList.remove('ouverte'); }
   function refermer() {
     if (!aLaFermeture || !fiche.classList.contains('ouverte')) return;
     const suite = aLaFermeture; aLaFermeture = null;
@@ -850,6 +866,7 @@
   }
 
   const trajet = { depart: '', arrivee: '', quand: '', prenom: '', telephone: '', email: '', propose: '' };
+  let sansMerci = false;           // le client a refusé le mot de merci d'après le trajet (pilote, P1)
   /** Le lieu choisi dans la liste pour le départ et pour l'arrivée (sans lui, pas de prix). */
   const lieux = { depart: null, arrivee: null };
   /** Le prix reçu du serveur pour ce départ, cette arrivée et ce moment : { prix, km, minutes, quand }. */
@@ -1108,6 +1125,7 @@
     const poserDevis = (d) => {
       devis = d;
       prix.hidden = !d;
+      noteMerci.hidden = !(d && d.merci);
       // Le moment est redit en mots, à l'heure de Paris : le client voit ce qu'il réserve avant d'envoyer.
       if (d) { montant.textContent = enMots.textContent = `${d.prix} €`; detail.textContent = `${d.quand} · ${String(d.km).replace('.', ',')} km · environ ${d.minutes} min`; }
       // Plus de prix (le trajet a changé) : on revient au premier temps, les lignes du trajet reviennent.
@@ -1210,6 +1228,16 @@
       momentEnCours = setTimeout(() => fin(false), plan ? 6000 : 3600);
     };
 
+    const texteMerci = el('span', {});
+    const boutonMerci = el('button', { type: 'button', class: 'lien' });
+    const noteMerci = el('p', { class: 'merci-prevenu', hidden: '' }, texteMerci, ' ', boutonMerci);
+    /** La phrase et son lien, selon que le client garde ou refuse le merci. */
+    const direMerci = () => {
+      texteMerci.textContent = sansMerci ? `Entendu, ${chauffeur.nom} ne vous écrira pas après le trajet.` : `Après le trajet, ${chauffeur.nom} vous envoie un mot de merci, et rien de plus.`;
+      boutonMerci.textContent = sansMerci ? 'Finalement, je veux bien' : 'Je préfère ne rien recevoir';
+    };
+    boutonMerci.addEventListener('click', () => { sansMerci = !sansMerci; direMerci(); });
+    direMerci();
     const champs = LIGNES.map((l) => {
       const adresse = l.cle === 'depart' || l.cle === 'arrivee';
       const champ = el('input', { id: 'trajet-' + l.cle, type: l.type ?? 'text', inputmode: l.type === 'tel' ? 'tel' : l.type === 'email' ? 'email' : undefined, autocapitalize: l.type === 'email' ? 'none' : undefined, autocomplete: l.auto, maxlength: l.type === 'datetime-local' ? undefined : String(l.maxi), placeholder: l.aide || undefined, 'aria-describedby': 'trajet-alerte', enterkeyhint: l.cle === 'email' ? 'send' : 'next' });
@@ -1225,7 +1253,9 @@
       }
       const liste = adresse ? el('div', { class: 'lieux', role: 'listbox', 'aria-label': `Adresses proposées pour ${l.nom.toLowerCase()}` }) : null;
       const ligne = el('label', { class: 'ligne', for: 'trajet-' + l.cle }, el('small', {}, l.nom), champ);
-      const bloc = adresse ? el('div', {}, ligne, liste) : ligne;
+      // Sous l'e-mail (pilote, P1) : le client est prévenu du merci et peut le refuser d'un appui. La note
+      // n'apparaît que si le chauffeur de cette page envoie des mercis (le serveur le dit avec le prix).
+      const bloc = adresse ? el('div', {}, ligne, liste) : l.cle === 'email' ? el('div', {}, ligne, noteMerci) : ligne;
       let recherche = 0, tour = 0;
       /** Les lieux proposés sous la ligne ; en toucher un le choisit. */
       // Pendant que des adresses sont proposées (retour de Sam, 26/12) : la feuille ne garde que la ligne
@@ -1424,11 +1454,12 @@
         depart: lieux.depart, arrivee: lieux.arrivee, moment: moment().toISOString(), prix: devis.prix,
         // Une proposition ne s'ajoute jamais au cadeau (le lien n'est d'ailleurs pas montré avec lui).
         cadeau: aCadeau() && !offre, propose: offre ? Number(trajet.propose) : undefined,
+        sans_merci: sansMerci && devis.merci === true ? true : undefined,
       });
     } catch (e) {
       refus = e.pourLeClient ?? 'La réservation n’est pas partie. Vérifiez votre connexion, puis renvoyez-la.';
       // Le prix a changé entre-temps : le serveur renvoie le nouveau, que la feuille remontre.
-      if (e.recu && typeof e.recu.prix === 'number') devis = { prix: e.recu.prix, plein: e.recu.plein, remise: e.recu.remise, km: e.recu.km, minutes: e.recu.minutes, quand: e.recu.quand };
+      if (e.recu && typeof e.recu.prix === 'number') devis = { merci: devis?.merci, prix: e.recu.prix, plein: e.recu.plein, remise: e.recu.remise, km: e.recu.km, minutes: e.recu.minutes, quand: e.recu.quand };
       // Le cadeau avait déjà servi avec ce numéro : on l'oublie, le prix remontré est le prix normal.
       if (e.recu && e.recu.cadeauServi) garderCadeau(false);
     }
@@ -1443,7 +1474,9 @@
   }
 
   // ---------- Les trois jeux (choix de Sam, 26/12 : « Chauffeur express », « Dernier client », « Créneau parfait ») ----------
-  // Le client choisit son jeu : depuis l'accueil pour débloquer le cadeau de bienvenue (tout le monde
+  // Règle de Sam (31/12) : chaque jeu fait gagner quelque chose. La remise de bienvenue pour un nouveau client si le
+  // chauffeur en offre une, sinon une attention à bord ; le coffre de la voiture s'ouvre dessus.
+  // Le client choisit son jeu : depuis l'accueil pour débloquer ce qu'il y a à gagner (tout le monde
   // gagne, et le pourcentage est dit avant : ni hasard ni lot variable), ou pendant que le chauffeur
   // finalise sa réservation. Les jeux se dessinent dans jeux-client.js, sur leur propre toile posée sur la
   // ville. Le record de chaque jeu reste sur le téléphone : aucun appel au serveur ne parle du jeu.
@@ -1456,7 +1489,7 @@
   const cleRecord = (cle) => `zonigo.jeu.record.${cle}`;
   const lireRecord = (cle) => { try { const n = Number(localStorage.getItem(cleRecord(cle))); return Number.isInteger(n) && n > 0 && n < 1000 ? n : 0; } catch { return 0; } };
   const hud = $('jeu'), toileJeux = $('jeux'), jeuMot = $('jeuMot'), jeuScore = $('jeuScore'), jeuMilieuMot = $('jeuMilieuMot'), jeuMilieu = $('jeuMilieu'), jeuRecord = $('jeuRecord'), jeuBouton = $('jeuBouton');
-  // La partie en cours : { cle, cadeau, retour (où revenir ensuite), moteur, finie }.
+  // La partie en cours : { cle, gain ('remise', 'attention' ou null), retour (où revenir ensuite), moteur, finie }.
   let partie = null;
   // Le client joue pendant que son chauffeur finalise : la réservation reste relue toutes les 20 secondes.
   // Dès que son statut change (finalisée, prix proposé…), le jeu s'arrête et la réservation revient.
@@ -1474,30 +1507,31 @@
   const minutes = (s) => `0:${String(Math.max(0, Math.ceil(s))).padStart(2, '0')}`;
   /** La toile des jeux commence sous le titre et le compteur, et va jusqu'en bas de l'écran. */
   const placerJeux = () => toileJeux.style.setProperty('--haut', Math.round(document.querySelector('main').getBoundingClientRect().bottom) + 'px');
-  /** Le client choisit l'un des trois jeux. `cadeau` : la partie débloque le cadeau. `retour` : où revenir ensuite. */
-  function choisirJeu(cadeau, retour = menu) {
+  /** Le client choisit l'un des trois jeux. `gain` : ce que la partie fait gagner ('remise', 'attention' ou null). `retour` : où revenir ensuite. */
+  function choisirJeu(gain, retour = menu) {
     arreterJeu(); oterAppat(); clearTimeout(veille);
     jeuDepuisSuivi = retour !== menu;
     etat = 'jeu'; fermerFiche();
-    V().titre(cadeau ? 'Jouez,' : 'À vous de jouer.', cadeau ? `gagnez −${chauffeur.cadeau} %.` : 'Trois jeux, au choix.');
+    V().titre(gain ? 'Jouez,' : 'À vous de jouer.', gain === 'remise' ? `gagnez −${chauffeur.cadeau} %.` : gain ? 'une attention à gagner.' : 'Trois jeux, au choix.');
     guide.textContent = '';
     setTimeout(() => {
       if (etat !== 'jeu' || partie) return;
       ouvrirFiche(el('h2', {}, 'Choisissez votre jeu'),
-        cadeau ? el('p', {}, `Une partie, et vos ${chauffeur.cadeau} % sont débloqués, quel que soit le score.`) : null,
-        el('div', { class: 'jeux' }, Object.entries(JEUX).map(([cle, j]) => el('button', { type: 'button', class: 'jeu', onclick: () => lancerJeu(cle, cadeau, retour) }, el('b', {}, j.nom), el('span', {}, j.court)))),
+        gain === 'remise' ? el('p', {}, `Une partie, et vos ${chauffeur.cadeau} % sont débloqués, quel que soit le score.`)
+          : gain ? el('p', {}, `Une partie suffit, quel que soit le score. ${chauffeur.nom} vous offre une attention à bord.`) : null,
+        el('div', { class: 'jeux' }, Object.entries(JEUX).map(([cle, j]) => el('button', { type: 'button', class: 'jeu', onclick: () => lancerJeu(cle, gain, retour) }, el('b', {}, j.nom), el('span', {}, j.court)))),
         // Pour qui ne peut pas jouer (lecteur d'écran, clavier seul) : le cadeau s'obtient aussi sans partie.
-        cadeau ? bouton('Débloquer mon cadeau sans jouer', () => gagnerCadeau(null), 'lien') : null);
+        gain ? bouton(gain === 'remise' ? 'Débloquer mon cadeau sans jouer' : 'Choisir mon attention sans jouer', () => gagner(gain, null, undefined, retour), 'lien') : null);
       fermable(() => setTimeout(retour, 350), false);
       etat = 'jeu';
     }, 350);
   }
   /** La partie commence : le titre dit le jeu, la phrase dit le geste, et le chrono part au premier toucher. */
-  function lancerJeu(cle, cadeau, retour) {
+  function lancerJeu(cle, gain, retour) {
     const j = JEUX[cle];
     arreterJeu(); fermerFiche(); etat = 'jeu';
     // Le fichier des jeux n'est pas arrivé (réseau) : on ne laisse personne devant un écran vide.
-    if (!window.__jeux) { if (cadeau) gagnerCadeau(null); else retour(); return; }
+    if (!window.__jeux) { if (gain) gagner(gain, null, undefined, retour); else retour(); return; }
     // Petit écran : le nom du jeu seul, pour laisser la hauteur à la toile ; le geste est écrit dessus.
     const petit = innerHeight < 620;
     V().titre(`${j.nom}.`, petit ? '' : j.suite);
@@ -1515,7 +1549,7 @@
       suivre: ({ score, milieu }) => { jeuScore.textContent = String(score); jeuMilieu.textContent = cle === 'creneau' ? String(milieu) : minutes(milieu); },
       finir: finirJeu,
     });
-    partie = { cle, cadeau, retour, moteur, finie: false };
+    partie = { cle, gain, retour, moteur, finie: false };
   }
   function arreterJeu() {
     toileJeux.hidden = true;
@@ -1527,11 +1561,11 @@
   function finirJeu(score) {
     if (!partie || partie.finie) return;
     partie.finie = true;
-    const { cle, cadeau, retour } = partie;
+    const { cle, gain, retour } = partie;
     hud.classList.add('fini');
     const nouveau = score > lireRecord(cle);
     if (nouveau) { try { localStorage.setItem(cleRecord(cle), String(score)); } catch { /* navigation privée */ } jeuRecord.textContent = String(score); }
-    if (cadeau) { gagnerCadeau(score, cle); return; }
+    if (gain) { gagner(gain, score, cle, retour); return; }
     guide.textContent = `${JEUX[cle].bilan(score)}${nouveau ? ' Nouveau record.' : ''}`;
     jeuBouton.hidden = true;
     placerJeux();   // la phrase du bilan peut agrandir le haut de la page
@@ -1540,7 +1574,7 @@
       if (etat !== 'jeu' || !partie || !partie.finie) return;
       const partir = () => { arreterJeu(); setTimeout(retour, 350); };
       ouvrirFiche(el('h2', {}, nouveau ? 'Nouveau record' : JEUX[cle].bilan(score)),
-        choix(bouton('Rejouer', () => lancerJeu(cle, false, retour), 'fort'), bouton('Changer de jeu', () => choisirJeu(false, retour)),
+        choix(bouton('Rejouer', () => lancerJeu(cle, null, retour), 'fort'), bouton('Changer de jeu', () => choisirJeu(null, retour)),
           bouton(retour === menu ? 'Revenir à l’accueil' : 'Revenir à ma réservation', () => { fermerFiche(); partir(); }, 'lien')));
       fermable(partir, false);
       etat = 'jeu';
@@ -1558,15 +1592,15 @@
   const poseAppat = $('poseAppat'), appat = $('appat');
   function oterAppat() { poseAppat.classList.remove('la'); appat.hidden = true; }
   /** Sans cadeau à gagner, le même bouton invite simplement à jouer (sauf si le téléphone demande moins d'animations). */
-  const jeuLibre = () => !cadeauAGagner() && !calme.matches && !!window.__jeux;
+  const jeuLibre = () => !aGagner() && !calme.matches && !!window.__jeux;
   function poserAppat() {
-    const cadeau = !!chauffeur && cadeauAGagner();
+    const gain = chauffeur ? aGagner() : null, cadeau = !!gain, remise = gain === 'remise';
     if (!chauffeur || (!cadeau && !jeuLibre()) || !fiche.classList.contains('ouverte')) { oterAppat(); return; }
     const haut = document.querySelector('main').getBoundingClientRect().bottom, bas = fiche.getBoundingClientRect().top;
     // Pas la place entre le titre et la feuille (petit écran, long mot d'accueil) : le bouton passe dans la feuille.
     if (bas - haut < 84) {
       oterAppat();
-      const mot = !cadeau ? 'Jouer' : calme.matches ? `Mon cadeau : −${chauffeur.cadeau} %` : `Jouer pour recevoir mon cadeau : −${chauffeur.cadeau} %`;
+      const mot = !cadeau ? 'Jouer' : !remise ? (calme.matches ? 'Choisir mon attention à bord' : 'Jouer pour gagner une attention') : calme.matches ? `Mon cadeau : −${chauffeur.cadeau} %` : `Jouer pour recevoir mon cadeau : −${chauffeur.cadeau} %`;
       if (!fiche.querySelector('.jouer')) fiche.querySelector('.choix')?.append(bouton(mot, jouerCadeau, 'jouer'));
       return;
     }
@@ -1576,9 +1610,9 @@
     // Déjà joué sur ce téléphone (un record existe) : le bouton reste, mais ne se trémousse plus.
     appat.classList.toggle('calme', Object.keys(JEUX).some((cle) => lireRecord(cle) > 0));
     // Le bénéfice d'abord, l'effort ensuite (K16) : « −10 % offerts », puis comment l'avoir.
-    $('appatMot').textContent = cadeau ? `−${chauffeur.cadeau} % offerts` : 'Jouez';
-    $('appatSous').textContent = !cadeau ? '3 mini-jeux' : calme.matches ? 'sur votre premier trajet' : 'sur votre 1er trajet, en jouant';
-    appat.setAttribute('aria-label', !cadeau ? 'Jouer à un mini-jeu' : calme.matches ? `Débloquer mon cadeau : ${chauffeur.cadeau} % sur mon premier trajet` : `Jouer pour recevoir mon cadeau : ${chauffeur.cadeau} % sur mon premier trajet`);
+    $('appatMot').textContent = remise ? `−${chauffeur.cadeau} % offerts` : cadeau ? 'Un cadeau à bord' : 'Jouez';
+    $('appatSous').textContent = !cadeau ? (attentionGardee() ? 'votre attention est gardée' : '3 mini-jeux') : !remise ? (calme.matches ? 'pour votre trajet' : 'à gagner en jouant') : calme.matches ? 'sur votre premier trajet' : 'sur votre 1er trajet, en jouant';
+    appat.setAttribute('aria-label', !cadeau ? 'Jouer à un mini-jeu' : !remise ? (calme.matches ? 'Choisir une attention à bord pour mon trajet' : 'Jouer pour gagner une attention à bord pour mon trajet') : calme.matches ? `Débloquer mon cadeau : ${chauffeur.cadeau} % sur mon premier trajet` : `Jouer pour recevoir mon cadeau : ${chauffeur.cadeau} % sur mon premier trajet`);
     appat.hidden = false;
     // Accroché au bord haut de la feuille, à cheval dessus, calé à droite : il ne cache plus la carte
     // et reste toujours au même endroit, sous le pouce.
@@ -1594,15 +1628,65 @@
   document.querySelector('script[src*="jeux-client"]')?.addEventListener('load', () => { if (etat === 'menu') poserAppat(); });
   /** Le client touche le bouton : il choisit un jeu. S'il y a un cadeau, il est au bout de la partie, quel que soit le score. */
   function jouerCadeau() {
-    if (etat !== 'menu' || (!cadeauAGagner() && !jeuLibre())) return;
-    const cadeau = cadeauAGagner();
+    if (etat !== 'menu' || (!aGagner() && !jeuLibre())) return;
+    const gain = aGagner();
     oterAppat(); fermerFiche();
     // Moins d'animations demandées au téléphone : pas de jeu, le cadeau tout de suite.
-    if (calme.matches) { if (cadeau) gagnerCadeau(null); return; }
+    if (calme.matches) { if (gain) gagner(gain, null, undefined, menu); return; }
     V().eteindre();
-    choisirJeu(cadeau);
+    choisirJeu(gain);
   }
   appat.addEventListener('click', jouerCadeau);
+  /** Pose le coffre entre le titre et la feuille, une fois celle-ci montée. Pas la place : on s'en passe. */
+  function poserCoffre() {
+    setTimeout(() => {
+      if (etat !== 'fin' || !fiche.classList.contains('ouverte')) return;
+      const haut = document.querySelector('main').getBoundingClientRect().bottom, h = Math.min(250, fiche.getBoundingClientRect().top - haut - 12);
+      if (h < 90) return;
+      coffre.style.setProperty('--h', `${Math.round(h)}px`);
+      coffre.style.setProperty('--y', `${Math.round(fiche.getBoundingClientRect().top - h - 4)}px`);
+      coffre.toggleAttribute('hidden', false);
+    }, calme.matches ? 0 : 420);
+  }
+  const gagner = (gain, score, cle, retour) => (gain === 'remise' ? gagnerCadeau(score, cle) : gagnerAttention(score, cle, retour));
+
+  /** Le dessin d'une attention (défini dans c.html). */
+  function dessin(a) {
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use');
+    u.setAttribute('href', `#a-${a}`); svg.setAttribute('aria-hidden', 'true'); svg.append(u);
+    return svg;
+  }
+  /** L'attention inscrite sur une réservation, rappelée au client. */
+  const ligneAttention = (a) => (Object.hasOwn(ATTENTIONS, a ?? '')
+    ? el('div', { class: 'gagnee' }, dessin(a), el('span', {}, el('b', {}, ATTENTIONS[a].ligne), el('small', {}, 'Offerte par votre chauffeur'))) : null);
+
+  /** Une attention est gagnée : le coffre s'ouvre et le client choisit parmi celles que son chauffeur offre. */
+  function gagnerAttention(score, cle, retour) {
+    const offertes = attentionsOffertes(), enAttente = retour !== menu;
+    let choisie = offertes[0];
+    arreterJeu(); fermerFiche();
+    etat = 'fin';
+    V().toutAllumer();
+    V().titre(score === null ? 'C’est pour vous.' : 'Bien joué.', offertes.length > 1 ? 'Choisissez.' : 'C’est offert.');
+    guide.textContent = score === null ? '' : JEUX[cle].bilan(score);
+    setTimeout(() => {
+      if (etat !== 'fin') return;
+      const cases = offertes.map((a) => el('button', { type: 'button', class: 'attention', 'aria-pressed': String(a === choisie), onclick: () => {
+        choisie = a; cases.forEach((c, i) => c.setAttribute('aria-pressed', String(offertes[i] === a)));
+      } }, dessin(a), ATTENTIONS[a].nom));
+      // `suite` : où aller une fois l'attention gardée. Fermer la feuille la garde aussi : elle est gagnée.
+      const garder = (suite) => () => { garderAttention(choisie); fermerFiche(); setTimeout(suite, 350); };
+      ouvrirFiche(
+        el('h2', {}, `Offert par ${chauffeur.nom}, à bord`),
+        offertes.length > 1 ? el('div', { class: 'attentions', role: 'group', 'aria-label': 'Votre attention à bord' }, cases) : ligneAttention(choisie),
+        choix(enAttente ? bouton('Garder cette attention', garder(retour), 'fort') : bouton('Réserver avec cette attention', garder(() => { devis = null; lancerTrajet(); }), 'fort'),
+          enAttente ? null : bouton('La garder pour plus tard', garder(menu), 'lien')));
+      fermable(() => { garderAttention(choisie); setTimeout(retour, 350); }, false);
+      etat = 'fin';
+      poserCoffre();
+    }, 700);
+  }
+
   /** Le cadeau est gagné : la ville s'allume, la boîte s'ouvre, et la remise se verra dans le prix. `score` : null sans partie. */
   function gagnerCadeau(score, cle) {
     garderCadeau(true);
@@ -1614,13 +1698,13 @@
     setTimeout(() => {
       if (etat !== 'fin') return;
       ouvrirFiche(
-        el('div', { class: 'cadeau', 'aria-hidden': 'true' }, el('i', {}), el('b', {})),
         el('h2', {}, 'Votre cadeau de bienvenue'),
         el('p', {}, `${chauffeur.cadeau} % sur votre premier trajet avec ${chauffeur.nom}. Il s’applique tout seul au prix.`),
         choix(bouton(`Réserver avec −${chauffeur.cadeau} %`, () => { devis = null; fermerFiche(); setTimeout(lancerTrajet, 350); }, 'fort'),
-          calme.matches ? null : bouton('Rejouer', () => choisirJeu(false))));
+          calme.matches ? null : bouton('Rejouer', () => choisirJeu(null))));
       fermable(() => setTimeout(menu, 350), false);
       etat = 'fin';
+      poserCoffre();
     }, 700);
   }
   // ---------- Suivre sa réservation ----------
@@ -1698,6 +1782,16 @@
       if (r && r.statut === 'finalisee') ajouterBon(suivi.jeton);
       oublierSuivi(suivi.jeton); statutVu = ''; menu(); return;
     }
+    // Une attention gagnée attend sur ce téléphone : elle s'inscrit sur cette réservation, si elle n'en a pas déjà une.
+    const gardee = !r.attention && new Date(r.moment).getTime() > Date.now() && ['nouvelle', 'finalisee'].includes(r.statut) && !r.transmise_par && !r.assure_par ? attentionGardee() : null;
+    if (gardee) {
+      try {
+        r.attention = await appeler('choisir_attention', { p_jeton: suivi.jeton, p_attention: gardee });
+        // Refusée ici : elle reste gagnée, pour le prochain trajet.
+        if (r.attention) garderAttention(null); else sansAttention.add(suivi.jeton);
+      } catch { /* sans réseau, elle reste sur le téléphone et repartira à la prochaine lecture */ }
+      if (etat !== 'suivi' || lireSuivi()?.jeton !== suivi.jeton) return;
+    }
     // Pendant une proposition, aucun prix n'est encore convenu : le résumé n'en porte pas.
     const enProposition = ['proposee', 'contre', 'refusee'].includes(r.statut);
     const resume = el('p', { class: 'resume' }, `${r.quand[0].toUpperCase()}${r.quand.slice(1)} · ${court(r.depart)} vers ${court(r.arrivee)}${enProposition ? '' : ` · ${r.prix} €`}`);
@@ -1727,7 +1821,11 @@
     // Refermer la feuille ramène à l'accueil, d'où « Ma réservation » la rouvre.
     // Pendant que le chauffeur finalise ou répond : trois petits jeux, puis retour à cette réservation.
     // Pas de jeu si le téléphone demande moins d'animations.
-    const jouerEnAttendant = () => (calme.matches ? null : choix(bouton('Jouer en attendant', () => choisirJeu(false, () => void suivreReservation()))));
+    // La partie fait gagner une attention si cette réservation n'en porte pas encore (W6).
+    // Un autre chauffeur roule (C3, C6) : ce n'est pas à lui d'offrir ce que promet cette page.
+    const gain = !r.attention && !attentionGardee() && !sansAttention.has(suivi.jeton) && !r.transmise_par && !r.assure_par && attentionsOffertes().length ? 'attention' : null;
+    const prendreAttention = () => bouton('Choisir mon attention à bord', () => { clearTimeout(veille); gagnerAttention(null, undefined, () => void suivreReservation()); });
+    const jouerEnAttendant = () => (calme.matches ? (gain ? choix(prendreAttention()) : null) : choix(bouton(gain ? 'Jouer, une attention à gagner' : 'Jouer en attendant', () => choisirJeu(gain, () => void suivreReservation()))));
     const versAccueil = () => { clearTimeout(veille); arreterJeu(); setTimeout(menu, 350); };
     // `conduire` : la feuille reste petite et la ville sert à conduire ; la toucher ne referme donc rien.
     let contenu, fermeture = versAccueil, conduire = false;
@@ -1749,7 +1847,7 @@
       else if (dejaVue) V().titre(`${SALUT}${qui}.`, compteARebours(r));
       else V().titre(`À ${r.quand.split(' ')[0]}${qui}.`, `${chauffeur.nom} sera là.`);
       if (suivi.vue !== true) noterSuivi(suivi.jeton, { vue: true });
-      contenu = [el('h2', {}, 'Réservation finalisée'), resume,
+      contenu = [el('h2', {}, 'Réservation finalisée'), resume, ligneAttention(r.attention),
         r.assure_par ? el('p', {}, `${chauffeur.nom} ne peut pas assurer ce trajet et a choisi ${r.assure_par}, ${r.assure_confiance === false ? 'un collègue' : 'un collègue de confiance'}, pour vous conduire. Même trajet, même heure, même prix.`) : null,
         transmise(r),
         r.voiture ? el('p', { class: 'voiture' }, el('small', {}, r.assure_par || r.chauffeur ? `Votre chauffeur ce jour-là : ${r.assure_par || r.chauffeur}` : 'Votre voiture'), r.voiture, r.plaque ? el('span', { class: 'immat' }, r.plaque) : null) : null,
@@ -1762,6 +1860,8 @@
           dejaVue ? null : bouton('Ajouter à mon calendrier', () => calendrier(r), r.bon ? undefined : 'fort'), r.chauffeur ? null : appelerChauffeur,
           autreTrajet(dejaVue && !r.bon ? 'fort' : undefined),
           // Le client reste libre : si ce changement ne lui convient pas, il annule ici (C3).
+          // La réservation a été finalisée pendant la partie : l'attention promise reste à prendre ici (W6).
+          gain ? prendreAttention() : null,
           r.annulable ? bouton('Annuler cette réservation', () => { clearTimeout(veille); annulerReservation(suivi, r); }) : null)];
       // Relue de temps en temps : si le chauffeur ne peut finalement plus l'assurer, le client le voit.
       veille = setTimeout(() => { if (etat === 'suivi' && !document.hidden) void suivreReservation(); }, 60000);
@@ -1777,7 +1877,7 @@
       V().eteindre();
       V().titre(`C’est envoyé${qui}.`, `${chauffeur.nom} vous répond.`);
       conduire = true;
-      contenu = [el('h2', {}, `Votre proposition : ${r.propose} €`), resume,
+      contenu = [el('h2', {}, `Votre proposition : ${r.propose} €`), resume, ligneAttention(r.attention),
         el('p', {}, `La réponse de ${chauffeur.nom} arrive ici. Rien n’est réservé pour l’instant.`),
         jouerEnAttendant(),
         autreTrajet('lien'),
@@ -1805,7 +1905,7 @@
       conduire = true;
       V().eteindre();
       V().titre(`C’est noté${qui}.`, 'Dernière étape.');
-      contenu = [el('h2', {}, 'Réservation enregistrée'), resume,
+      contenu = [el('h2', {}, 'Réservation enregistrée'), resume, ligneAttention(r.attention),
         transmise(r),
         el('p', {}, `${r.chauffeur || chauffeur.nom} finalise votre réservation. Votre confirmation arrive ici.`),
         jouerEnAttendant(),
@@ -1819,7 +1919,7 @@
     // Une relecture qui ne change rien ne rejoue pas la feuille.
     statutVu = r.statut;
     // Une course confiée ou reprise sous les yeux du client change la feuille (C3) : elle entre dans la signature.
-    const signature = suivi.jeton + r.statut + r.quand + (r.bon ? 'b' : '') + (r.rang ?? '') + (r.assure_par ?? '') + (r.chauffeur ?? '') + (r.annulable ? 'a' : '');
+    const signature = suivi.jeton + r.statut + r.quand + (r.bon ? 'b' : '') + (r.rang ?? '') + (r.assure_par ?? '') + (r.chauffeur ?? '') + (r.annulable ? 'a' : '') + (r.attention ?? '');
     if (fiche.dataset.suivi === signature && fiche.classList.contains('ouverte')) { etat = 'suivi'; return; }
     setTimeout(() => {
       if (etat !== 'suivi') return;   // le client est parti ailleurs pendant la lecture

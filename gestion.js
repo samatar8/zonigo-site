@@ -787,7 +787,7 @@ async function pageEmails() {
   const recherche = chercher('Chercher une adresse');
   const zone = el('div');
   const effacer = async (e) => {
-    if (!(await demander('Effacer cette adresse ?', `${e.email} ne sera pas prévenue de la sortie. C’est définitif.`, 'Effacer'))) return;
+    if (!(await demander('Effacer cette adresse ?', `${e.email} ne sera pas prévenue de la sortie${e.avance ? ' et perdra son accès en avance' : ''}. C’est définitif.`, 'Effacer'))) return;
     await faire('bo_effacer_email_sortie', { p_email: e.email });
     dire('L’adresse est effacée.');
     await ouvrir('emails');
@@ -795,8 +795,8 @@ async function pageEmails() {
   const dessiner = () => {
     const trouves = r.liste.filter((e) => e.email.includes(recherche.value.trim().toLowerCase()));
     zone.replaceChildren(
-      tableau(['Adresse', 'Vient de', 'Laissée le', ''], trouves.slice(0, 100).map((e) => [
-        nomme(e.email), SOURCES_SITE[e.source] ?? e.source, quand(e.cree_le),
+      tableau(['Adresse', 'Accès en avance', 'Vient de', 'Laissée le', ''], trouves.slice(0, 100).map((e) => [
+        nomme(e.email), e.avance ? 'Oui' : '', SOURCES_SITE[e.source] ?? e.source, quand(e.cree_le),
         actions(bouton('Effacer', () => effacer(e), 'danger')),
       ]), r.total ? 'Aucune adresse ne correspond.' : 'Aucune adresse pour l’instant.'),
       ...(trouves.length > 100 ? [el('p', { class: 'petit doux' }, `Les 100 plus récentes sur ${trouves.length}. Cherche une adresse pour voir les autres.`)] : []));
@@ -805,15 +805,16 @@ async function pageEmails() {
   dessiner();
   const bloc = (valeur, legende) => el('div', {}, el('b', {}, String(valeur)), el('span', { class: 'petit doux' }, legende));
   const depuis = (s) => r.liste.filter((e) => e.source === s).length;
+  const copier = (mot, liste) => bouton(mot, async () => {
+    await navigator.clipboard.writeText(liste.map((e) => e.email).join('\n'));
+    dire(`${nombre(liste.length, 'adresse copiée', 'adresses copiées')}. Si tu écris à tous, mets-les en copie cachée (Cci).`);
+  });
   return [
-    el('p', { class: 'doux' }, 'Les adresses laissées sur zonigo.fr pour être prévenu de la sortie. Elles ne servent qu’à ça : c’est ce que la page promet.'),
+    el('p', { class: 'doux' }, 'Les adresses laissées sur zonigo.fr pour être prévenu de la sortie. Elles ne servent qu’à ça : c’est ce que la page promet. Ceux qui ont gardé leur clé (mini-jeux) doivent recevoir l’accès quelques jours avant tout le monde.'),
     r.active ? null : el('p', { class: 'alerte' }, 'Le formulaire est arrêté dans Réglages : plus aucune adresse n’arrive.'),
     r.derniere_heure >= r.max_heure * 0.8 ? el('p', { class: 'alerte' }, `${nombre(r.derniere_heure, 'adresse')} en une heure : la limite (${nombre(r.max_heure, 'adresse')}) est proche. Si ce sont de vraies personnes, augmente-la dans Réglages.`) : null,
-    el('div', { class: 'chiffres' }, bloc(r.total, r.total > 1 ? 'adresses' : 'adresse'), bloc(r.aujourdhui, 'aujourd’hui'), bloc(depuis('tiktok'), 'depuis TikTok'), bloc(depuis('instagram'), 'depuis Instagram')),
-    el('div', { class: 'barre' }, recherche, r.total ? bouton('Copier toutes les adresses', async () => {
-      await navigator.clipboard.writeText(r.liste.map((e) => e.email).join('\n'));
-      dire(`${nombre(r.total, 'adresse copiée', 'adresses copiées')}. Si tu écris à tous, mets-les en copie cachée (Cci).`);
-    }) : null),
+    el('div', { class: 'chiffres' }, bloc(r.total, r.total > 1 ? 'adresses' : 'adresse'), bloc(r.en_avance ?? 0, 'accès en avance'), bloc(r.aujourdhui, 'aujourd’hui'), bloc(depuis('tiktok'), 'depuis TikTok'), bloc(depuis('instagram'), 'depuis Instagram')),
+    el('div', { class: 'barre' }, recherche, r.total ? copier('Copier toutes les adresses', r.liste) : null, r.en_avance ? copier('Copier les accès en avance', r.liste.filter((e) => e.avance)) : null),
     zone,
   ];
 }
@@ -1295,7 +1296,7 @@ async function pageSources() {
 // --- Réglages ---------------------------------------------------------------------------------------------
 
 const FAMILLES = [['veille_', 'Mise à jour des événements'], ['evenement_', 'Événements sur la carte'], ['salle_', 'Événements sur la carte'], ['trafic_', 'Temps de trajet'], ['aeroport_', 'Aéroports'], ['pluie_', 'Pluie'], ['signal_', 'Signaux de demande'], ['rappel_', 'Rappels et alertes'], ['alerte_', 'Rappels et alertes'], ['notif_', 'Notifications'], ['suivi_', 'Notifications'], ['avis_', 'Feedbacks'], ['captures_', 'Feedbacks'], ['mesure_', 'Statistiques'], ['offre_', 'Coûts et offres'], ['taux_', 'Coûts et offres'], ['toilettes_', 'Toilettes'], ['activite_', 'Écran verrouillé'], ['analyse_', 'Analyse d’une course'], ['question_', 'Questions entre collègues'], ['emails_', 'E-mails de la sortie'], ['chiffres_', 'Résumé du matin'], ['pilotage_', 'Pilotage'], ['publications_', 'Pilotage'], ['assistant_', 'Claude dans le back-office']];
-const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'analyse_course', 'analyse_encadre_serveur', 'question_collegue_active', 'emails_sortie_actif', 'base_secteurs_actif', 'passage_course_actif', 'passage_annulation_client', 'commission_suivi_actif', 'groupes_actif', 'anteriorite_active', 'pilote_actif', 'chiffres_pilotage_actif', 'pilotage_claude_actif', 'assistant_actif'];
+const INTERRUPTEURS = ['veille_active', 'notif_actives', 'avis_bouton_carte', 'mesure_utilisation', 'activite_en_direct', 'analyse_course', 'analyse_encadre_serveur', 'question_collegue_active', 'emails_sortie_actif', 'base_secteurs_actif', 'passage_course_actif', 'passage_annulation_client', 'commission_suivi_actif', 'groupes_actif', 'anteriorite_active', 'pilote_actif', 'chiffres_pilotage_actif', 'pilotage_claude_actif', 'assistant_actif', 'attention_jeux_actif'];
 const protege = (r) => /^(conservation_|point_de_vigilance)/.test(r.cle) || typeof r.valeur !== 'number';
 
 /**

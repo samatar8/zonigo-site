@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://fmbbmvmkrtfrdrekoggk.supabase.co; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="/media/logo.png">
-<link rel="stylesheet" href="/client.css?v=20261230-37">
+<link rel="stylesheet" href="/client.css?v=20270102-40">
 <!-- Page du client d'un chauffeur (décision K1 du 25/12/2026) : zonigo.fr/c?k=<code>, ouverte par le QR code
      du chauffeur. Le CHAUFFEUR est en avant (son nom, son véhicule) ; ZoniGo ne signe qu'en bas.
      Le client peut réserver un trajet et voit son prix tout de suite (K4 : tout sur une feuille, la ville s'anime toute seule pendant qu'il écrit),
@@ -48,14 +48,28 @@
 </div>
 <!-- Les deux bouts du trajet, nommés dans la ville pendant que le prix arrive (K8). -->
 <span class="repere" id="repereA" aria-hidden="true"></span><span class="repere" id="repereB" aria-hidden="true"></span>
-<!-- Le cadeau de bienvenue à gagner, posé dans la ville à l'accueil. -->
+<!-- Ce qu'il y a à gagner en jouant, posé dans la ville à l'accueil. -->
 <div class="pose" id="poseAppat"><button id="appat" type="button" hidden><span class="cadeau" aria-hidden="true"><i></i><b></b></span><span class="mots"><span id="appatMot"></span><span id="appatSous"></span></span></button></div>
+<!-- Le coffre de la voiture qui s'ouvre sur ce que la partie a fait gagner (W6), et les dessins des attentions. -->
+<svg id="coffre" viewBox="0 0 300 236" aria-hidden="true" hidden>
+    <defs><radialGradient id="lueur" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#FFE9B8" stop-opacity=".95"/><stop offset=".5" stop-color="#FFC454" stop-opacity=".45"/><stop offset="1" stop-color="#FFC454" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="150" cy="222" rx="128" ry="11" opacity=".45"/>
+    <ellipse class="lueur" cx="150" cy="105" rx="150" ry="104" fill="url(#lueur)"/>
+    <path d="M44 190h34v32H44zM222 190h34v32h-34z" fill="#05070F"/>
+    <g class="hayon"><path d="M72 50 60 112M228 50l12 62" stroke="#B9C3E6" stroke-width="6" stroke-linecap="round"/><path d="M66 44Q70 12 96 9h108q26 3 30 35l-8 6H74Z" fill="#F4F6FF" stroke="#B9C3E6" stroke-width="3"/><path d="M88 40q3-19 16-21h92q13 2 16 21Z" fill="#1B2546"/><path d="M143 9h14v10h-14z" fill="#2557D6"/></g>
+    <path d="M38 124q4-20 24-20h176q20 0 24 20l4 54q1 22-20 24H54q-21-2-20-24Z" fill="#F4F6FF"/>
+    <path d="M66 104h168l-8 50q-1 6-8 6H82q-7 0-8-6Z" fill="#7A5B1E"/>
+    <g class="contenu"><path d="M101 88h98v72h-98z" fill="#FFC454"/><path d="M92 66h116v24H92z" fill="#FFD98A"/><path d="M141 66h18v94h-18z" fill="#2557D6"/><path d="M150 66Q118 74 117 57q1-13 15-9 11 4 18 18 7-14 18-18 14-4 15 9-1 17-33 9" fill="none" stroke="#2557D6" stroke-width="6" stroke-linejoin="round"/></g>
+    <path d="M34 150h232l1 28q0 22-21 24H54q-20-2-20-24Z" fill="#F4F6FF"/><path d="M34 151h232M58 192h184" stroke="#B9C3E6" stroke-width="3" stroke-linecap="round"/>
+    <path d="M45 122h16q7 0 7 7v10q0 7-7 7H45q-7 0-7-7v-10q0-7 7-7M239 122h16q7 0 7 7v10q0 7-7 7h-16q-7 0-7-7v-10q0-7 7-7" fill="#FF5A5F"/>
+  </svg>
+<svg class="symboles" aria-hidden="true"><symbol id="a-musique" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="currentColor"/><circle cx="16.5" cy="16" r="2.8" fill="currentColor"/></symbol><symbol id="a-eau" viewBox="0 0 24 24"><path d="M10 2.500h4V6l2.5 4v10q0 1.5-1.5 1.500H9Q7.5 21.5 7.5 20V10L10 6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 13.500h7v7h-7z" fill="#2557D6"/></symbol><symbol id="a-arret" viewBox="0 0 24 24"><path d="M12 21.500Q5 14 5 9.500a7 7 0 0 1 14 0Q19 14 12 21.500Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></symbol></svg>
 <div class="pose" id="poseEtiquette"><button id="etiquette" type="button">Par ici</button></div>
 <div id="fiche" role="dialog" aria-live="polite"></div>
 <div id="pied"><img src="/media/logo.png" alt=""><a href="https://zonigo.fr/">Propulsé par ZoniGo</a> · <a href="https://zonigo.fr/confidentialite#clients">Confidentialité</a></div>
-<script src="/client.js?v=20261230-37"></script>
-<script src="/ville-client.js?v=20261230-37"></script>
-<script src="/carte-client.js?v=20261230-37"></script>
-<script src="/jeux-client.js?v=20261230-37" defer></script>
+<script src="/client.js?v=20270102-40"></script>
+<script src="/ville-client.js?v=20270102-40"></script>
+<script src="/carte-client.js?v=20270102-40"></script>
+<script src="/jeux-client.js?v=20270102-40" defer></script>
 </body>
 </html>

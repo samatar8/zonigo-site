@@ -386,3 +386,32 @@ html.jour #fiche p.merci { color:#3D2C05; }
 #fiche p.ajoute b { color:#EEF1FB; font-weight:700; }
 #fiche p.ajoute button.lien { display:block; width:auto; margin-top:.15rem; padding:0; font-size:.92rem; text-align:left; }
 html.jour #fiche p.ajoute b { color:#0A0F1E; }
+
+/* ---------- Ce qu'on gagne en jouant (W6, 31/12) : le coffre qui s'ouvre, et l'attention à bord ---------- */
+.symboles { position:absolute; width:0; height:0; }
+/* Entre le titre et la feuille ; sa place et sa taille sont calculées (poserCoffre). */
+#coffre { position:fixed; left:50%; top:var(--y, 40%); height:var(--h, 200px); width:auto; aspect-ratio:300 / 236; transform:translateX(-50%); pointer-events:none; }
+#coffre[hidden] { display:none; }
+#coffre > * { animation:arrive .5s cubic-bezier(.2,.9,.3,1) both; }
+#coffre .hayon { transform-origin:150px 108px; animation:ouvre .55s .5s cubic-bezier(.3,1.5,.5,1) both; }
+#coffre .lueur { animation:lueur .5s .7s both; }
+#coffre .contenu { transform-origin:150px 150px; animation:sort .6s .8s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes arrive { from { opacity:0; } } @keyframes ouvre { from { transform:scaleY(.05); } } @keyframes lueur { from { opacity:0; } }
+@keyframes sort { from { opacity:0; transform:translateY(34px) scale(.5); } }
+#fiche .attentions { display:flex; gap:.55rem; margin-top:.8rem; }
+#fiche button.attention { flex:1 1 0; min-width:0; min-height:96px; padding:.7rem .3rem; display:flex; flex-direction:column; align-items:center; gap:.45rem; border:2px solid #6474AD; border-radius:1rem; background:none; color:#EEF1FB; font:inherit; font-size:.92rem; font-weight:700; line-height:1.2; }
+#fiche button.attention svg, .gagnee svg { flex:none; width:30px; height:30px; color:#FFC454; }
+#fiche button.attention[aria-pressed="true"] { border-color:#FFC454; background:rgba(255,196,84,.14); }
+#fiche .gagnee { display:flex; align-items:center; gap:.8rem; margin:.8rem 0 0; padding:.65rem .9rem; border:1.5px solid #FFC454; border-radius:1rem; }
+.gagnee b, .gagnee small { display:block; } .gagnee b { font-size:1.02rem; color:inherit; } .gagnee small { font-size:.86rem; font-weight:600; color:#FFC454; }
+html.jour #fiche button.attention { border-color:#7C86A8; color:#1B2550; } html.jour #fiche button.attention svg, html.jour .gagnee svg, html.jour .gagnee small { color:#8A5200; }
+html.jour #fiche button.attention[aria-pressed="true"] { border-color:#8A5200; background:#FFF0D0; } html.jour #fiche .gagnee { border-color:#8A5200; }
+@media (prefers-reduced-motion: reduce) { #coffre, #coffre * { animation:none !important; } }
+
+/* Sous l'e-mail de la réservation : le client est prévenu du merci d'après le trajet et peut le refuser. */
+#fiche p.merci-prevenu { margin:.35rem .2rem 0; font-size:.95rem; line-height:1.4; color:#B9C3EA; }
+#fiche p.merci-prevenu button.lien { display:block; width:auto; min-height:2.75rem; padding:0; background:none; font:inherit; color:#FFC454; cursor:pointer; }
+#fiche p.merci-prevenu button.lien:focus-visible { outline:2px solid #FFC454; outline-offset:2px; border-radius:.3rem; }
+html.jour #fiche p.merci-prevenu { color:#48537A; }
+html.jour #fiche p.merci-prevenu button.lien { color:#8A5200; }
+html.jour #fiche p.merci-prevenu button.lien:focus-visible { outline-color:#8A5200; }
